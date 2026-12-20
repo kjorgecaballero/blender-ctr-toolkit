@@ -17,10 +17,8 @@ from ...utils.export_helpers import (
     disable_vertex_snap_modifiers,
     restore_vertex_snap_modifiers,
 )
-from ...utils.compat import (
-    ensure_objects_in_view_layer,
-    cleanup_temporarily_linked_objects,
-)
+from ...utils.qb_tb_navigator import has_marks
+from ...utils.qb_tb_navigator.block_extractor import PROCESSED_COLLECTION
 
 
 class DuplicateExportHelper:
@@ -28,18 +26,22 @@ class DuplicateExportHelper:
 
     @staticmethod
     def _find_block_object(context):
-        """Find an object that contains block group data (quadgroup or trigroup)."""
+        """Find the object to process: the edited one, the active one or the first with block data."""
         if context.mode == 'EDIT_MESH' and context.edit_object:
             return context.edit_object
-        obj = context.object
-        if obj and obj.type == 'MESH':
-            if "quad_group_members" in obj or "tri_group_members" in obj:
-                return obj
-        for obj in bpy.data.objects:
-            if obj.type == 'MESH':
-                if "quad_group_members" in obj or "tri_group_members" in obj:
-                    return obj
-        return None
+
+        def has_block_data(obj):
+            return obj.type == 'MESH' and (
+                has_marks(obj.data) or "quad_group_members" in obj or "tri_group_members" in obj)
+
+        processed = bpy.data.collections.get(PROCESSED_COLLECTION)
+        candidates = [obj for obj in context.view_layer.objects
+                      if obj.type == 'MESH' and not (processed and obj.name in processed.objects)]
+        active = context.object
+        if active in candidates and has_block_data(active):
+            return active
+        marked = next((obj for obj in candidates if has_block_data(obj)), None)
+        return marked or (active if active in candidates else None)
 
     @staticmethod
     def _get_objects_to_process(context, use_selection):
@@ -52,9 +54,12 @@ class DuplicateExportHelper:
         else:
             candidates = [obj for obj in bpy.data.objects if obj.type == 'MESH']
 
-        # Filter out objects not in view layer or not visible
+        # Filter out objects not in view layer or not visible, and previous results
+        processed = bpy.data.collections.get(PROCESSED_COLLECTION)
         valid = []
         for obj in candidates:
+            if processed and obj.name in processed.objects:
+                continue
             if obj.name not in context.view_layer.objects:
                 continue
             if not obj.visible_get():
@@ -73,182 +78,29 @@ class DuplicateExportHelper:
             context: Blender context
             export_paths: Dictionary with paths from ExportManager.prepare_export_paths()
             report_func: Optional function to report messages (e.g., self.report)
-            multi_object: If True, process all selected objects together (joins them temporarily)
+            multi_object: If True, process every visible mesh object instead of a single one
             use_selection: If True, only process selected objects (only meaningful when multi_object=True)
 
         Returns:
             tuple: (duplicates_dir, main_texture_dir) or (None, None) on failure
         """
-        base_dir = export_paths.get('export_subfolder') or os.path.dirname(export_paths['obj_filepath'])
-        duplicates_dir = os.path.join(base_dir, "duplicates")
-        os.makedirs(duplicates_dir, exist_ok=True)
+        # Imported here: the navigator operators import this package
+        from ..qb_tb_navigator.qb_tb_duplication import duplicate_blocks
 
-        # If multi_object is True, we need to restrict processing to visible/selectable objects
-        # by temporarily hiding others. We do this by setting hide_viewport on non-target objects.
-        visibility_states = {}
+        report = report_func or (lambda level, message: print(message))
         if multi_object:
-            objects_to_process = DuplicateExportHelper._get_objects_to_process(context, use_selection)
-            # Hide all mesh objects that are NOT in the processing list
-            for obj in bpy.data.objects:
-                if obj.type == 'MESH':
-                    visibility_states[obj.name] = obj.hide_viewport
-                    if obj not in objects_to_process:
-                        obj.hide_viewport = True
-                    else:
-                        obj.hide_viewport = False
-            context.view_layer.update()
-
-        block_obj = DuplicateExportHelper._find_block_object(context)
-        if not block_obj:
-            if report_func:
-                report_func({'WARNING'}, "No object with block data found. Run 'Find Blocks' first.")
-            # Restore visibility if changed
-            if multi_object:
-                for name, state in visibility_states.items():
-                    if name in bpy.data.objects:
-                        bpy.data.objects[name].hide_viewport = state
-                context.view_layer.update()
-            return None, None
-
-        # Store the name of the block object (in case it gets deleted)
-        block_obj_name = block_obj.name
-
-        # Store original visibility states
-        original_hide_viewport = block_obj.hide_viewport
-        original_hide = block_obj.hide_get()
-
-        # Ensure the object is in the view layer
-        temporarily_linked = ensure_objects_in_view_layer([block_obj], context)
-
-        # Make it visible if it was hidden
-        if block_obj.hide_viewport or block_obj.hide_get():
-            block_obj.hide_viewport = False
-            block_obj.hide_set(False)
-            context.view_layer.update()
-
-        # Verify that the object is now visible and selectable
-        if not block_obj.visible_get() or block_obj.name not in context.view_layer.objects:
-            if report_func:
-                report_func({'ERROR'}, f"Object '{block_obj.name}' cannot be made visible or is not in the view layer.")
-            # Restore visibility and cleanup
-            if block_obj.name in bpy.data.objects:
-                block_obj.hide_viewport = original_hide_viewport
-                block_obj.hide_set(original_hide)
-            cleanup_temporarily_linked_objects(temporarily_linked, context)
-            if multi_object:
-                for name, state in visibility_states.items():
-                    if name in bpy.data.objects:
-                        bpy.data.objects[name].hide_viewport = state
-                context.view_layer.update()
-            return None, None
-
-        original_mode = context.mode
-        original_active_name = context.view_layer.objects.active.name if context.view_layer.objects.active else None
-
-        if context.mode != 'OBJECT':
-            try:
-                bpy.ops.object.mode_set(mode='OBJECT')
-            except:
-                pass
-
-        # Select and activate the block object
-        context.view_layer.objects.active = block_obj
-        block_obj.select_set(True)
-
-        # Now try to enter edit mode
-        try:
-            bpy.ops.object.mode_set(mode='EDIT')
-        except Exception as e:
-            if report_func:
-                report_func({'ERROR'}, f"Failed to switch to EDIT mode: {e}")
-            # Restore original visibility and cleanup
-            if block_obj.name in bpy.data.objects:
-                block_obj.hide_viewport = original_hide_viewport
-                block_obj.hide_set(original_hide)
-            cleanup_temporarily_linked_objects(temporarily_linked, context)
-            if original_active_name and original_active_name in bpy.data.objects:
-                context.view_layer.objects.active = bpy.data.objects[original_active_name]
-            if original_mode != 'OBJECT' and original_mode != context.mode:
-                try:
-                    bpy.ops.object.mode_set(mode=original_mode)
-                except:
-                    pass
-            if multi_object:
-                for name, state in visibility_states.items():
-                    if name in bpy.data.objects:
-                        bpy.data.objects[name].hide_viewport = state
-                context.view_layer.update()
-            return None, None
-
-        try:
-            # Pass multi_object flag to navigator; the navigator will respect visibility
-            bpy.ops.navigator.duplicate_all_blocks_by_group(
-                'EXEC_DEFAULT',
-                directory=base_dir,
-                multiple_objects=multi_object
-            )
-        except Exception as e:
-            if report_func:
-                report_func({'ERROR'}, f"Duplication operator failed: {e}")
-            try:
-                bpy.ops.object.mode_set(mode='OBJECT')
-            except:
-                pass
-            # Restore original visibility and cleanup
-            if block_obj.name in bpy.data.objects:
-                block_obj.hide_viewport = original_hide_viewport
-                block_obj.hide_set(original_hide)
-            cleanup_temporarily_linked_objects(temporarily_linked, context)
-            if original_active_name and original_active_name in bpy.data.objects:
-                context.view_layer.objects.active = bpy.data.objects[original_active_name]
-            if original_mode != 'OBJECT' and original_mode != context.mode:
-                try:
-                    bpy.ops.object.mode_set(mode=original_mode)
-                except:
-                    pass
-            if multi_object:
-                for name, state in visibility_states.items():
-                    if name in bpy.data.objects:
-                        bpy.data.objects[name].hide_viewport = state
-                context.view_layer.update()
-            return None, None
-
-        if report_func:
-            report_func({'INFO'}, f"Duplicates exported to: {duplicates_dir}")
-
-        try:
-            bpy.ops.object.mode_set(mode='OBJECT')
-        except:
-            pass
-
-        # Restore original visibility and cleanup
-        # Use the stored name to check if the object still exists
-        if block_obj_name in bpy.data.objects:
-            block_obj_restore = bpy.data.objects[block_obj_name]
-            block_obj_restore.hide_viewport = original_hide_viewport
-            block_obj_restore.hide_set(original_hide)
+            sources = DuplicateExportHelper._get_objects_to_process(context, use_selection)
         else:
-            # The object was deleted; just clean up temporary links and continue
-            pass
+            block_obj = DuplicateExportHelper._find_block_object(context)
+            sources = [block_obj] if block_obj else []
+        if not sources:
+            report({'WARNING'}, "No mesh object to process. Make the track the active object.")
+            return None, None
 
-        cleanup_temporarily_linked_objects(temporarily_linked, context)
-
-        if original_active_name and original_active_name in bpy.data.objects:
-            context.view_layer.objects.active = bpy.data.objects[original_active_name]
-        if original_mode != 'OBJECT' and original_mode != context.mode:
-            try:
-                bpy.ops.object.mode_set(mode=original_mode)
-            except:
-                pass
-
-        # Restore visibility for multi_object mode
-        if multi_object:
-            for name, state in visibility_states.items():
-                if name in bpy.data.objects:
-                    bpy.data.objects[name].hide_viewport = state
-            context.view_layer.update()
-
-        return duplicates_dir, export_paths.get('texture_dir')
+        base_dir = export_paths.get('export_subfolder') or os.path.dirname(export_paths['obj_filepath'])
+        if duplicate_blocks(context, sources, base_dir, report) is None:
+            return None, None
+        return os.path.join(base_dir, "duplicates"), export_paths.get('texture_dir')
 
     @staticmethod
     def export_duplicates_and_processed(context, export_paths, settings, report_func=None):
@@ -265,6 +117,7 @@ class DuplicateExportHelper:
             bool: True on success, False on failure
         """
         texture_remapper = None
+        original_mode = context.object.mode if context.object else 'OBJECT'
         try:
             # Step 1: export duplicates (pass multi_object and use_selection)
             duplicates_dir, main_texture_dir = DuplicateExportHelper.export_duplicates_only(
@@ -274,6 +127,10 @@ class DuplicateExportHelper:
             )
             if duplicates_dir is None:
                 return False
+
+            # The next steps select objects, which requires object mode
+            if original_mode != 'OBJECT':
+                bpy.ops.object.mode_set(mode='OBJECT')
 
             # Step 2: prepare paths for processed export
             base_dir = export_paths.get('export_subfolder') or os.path.dirname(export_paths['obj_filepath'])
@@ -287,7 +144,6 @@ class DuplicateExportHelper:
             proc_settings.export_to_folder = False
             proc_settings.include_textures = settings.include_textures
             proc_settings.remap_textures = settings.remap_textures
-            proc_settings.export_multiple_materials = settings.export_multiple_materials
             proc_settings.filepath = final_obj_path
             proc_settings.export_quadblocks = settings.export_quadblocks
             proc_settings.export_triblocks = settings.export_triblocks
@@ -297,13 +153,14 @@ class DuplicateExportHelper:
             proc_settings.export_invalid_uvs = settings.export_invalid_uvs
             proc_settings.export_invalid_triblock_uvs = settings.export_invalid_triblock_uvs
             proc_settings.export_degenerated_uvs = settings.export_degenerated_uvs
+            proc_settings.export_missing_uvs = settings.export_missing_uvs
             proc_settings.path_mode = settings.path_mode
             proc_settings.allow_out_of_range = settings.allow_out_of_range
             proc_settings.export_details = settings.export_details
             proc_settings.multi_object = False 
 
             # Get processed objects from the dedicated collection, but only those visible/selectable
-            processed_collection = bpy.data.collections.get("Processed_Blocks")
+            processed_collection = bpy.data.collections.get(PROCESSED_COLLECTION)
             if not processed_collection:
                 if report_func:
                     report_func({'WARNING'}, "No Processed_Blocks collection found.")
@@ -355,7 +212,7 @@ class DuplicateExportHelper:
                 old_sel_names = [obj.name for obj in context.selected_objects if obj.name in bpy.data.objects]
                 old_active_name = context.view_layer.objects.active.name if context.view_layer.objects.active else None
 
-                # prepare_export_operation will handle selection and view‑layer assurance
+                # prepare_export_operation will handle selection and view layer links
                 manager.prepare_export_operation(valid_objs)
                 export_result = manager.execute_export(proc_settings, valid_objs)
 
@@ -396,6 +253,8 @@ class DuplicateExportHelper:
             traceback.print_exc()
             return False
         finally:
+            if original_mode != 'OBJECT' and context.object and context.object.mode != original_mode:
+                bpy.ops.object.mode_set(mode=original_mode)
             if texture_remapper:
                 try:
                     texture_remapper.restore_blender_texture_paths()

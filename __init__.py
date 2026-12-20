@@ -17,6 +17,11 @@ from . import icons
 class CTRToolkitPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
 
+    show_developer_tools: bpy.props.BoolProperty(
+        name="Developer Tools",
+        description="Show the tools to convert the constant materials of files made with older versions",
+        default=False,
+    )
     auto_check_update: bpy.props.BoolProperty(
         name="Auto-check for Update",
         description="If enabled, auto-check for updates using an interval",
@@ -51,6 +56,7 @@ class CTRToolkitPreferences(bpy.types.AddonPreferences):
 
     def draw(self, context):
         layout = self.layout
+        layout.prop(self, "show_developer_tools")
         addon_updater_ops.update_settings_ui(self, context, layout)
 
 

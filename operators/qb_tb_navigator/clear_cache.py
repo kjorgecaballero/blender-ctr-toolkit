@@ -1,6 +1,8 @@
 import bpy
 import bmesh
-from ...utils.qb_tb_navigator.constant_material_utils import clear_all_constant_materials
+from ...utils.qb_tb_navigator.constant_material_utils import clear_all_constant_materials, is_constant_material
+from ...utils.compat import show_developer_tools
+from ...utils.qb_tb_navigator import remove_marks, remove_names
 from ...icons import get_icon
 
 
@@ -34,6 +36,16 @@ class NAVIGATOR_OT_ClearBlockCache(bpy.types.Operator):
         description="Delete detection data (face maps, groups, etc.)",
         default=True
     )
+    clear_marks: bpy.props.BoolProperty(
+        name="Block Marks",
+        description="Forget the block layout and the navigation points stored in the mesh. You will have to select a block to navigate again",
+        default=False
+    )
+    clear_names: bpy.props.BoolProperty(
+        name="Block Names",
+        description="Delete the custom names of all the blocks",
+        default=False
+    )
     purge_unused: bpy.props.BoolProperty(
         name="Purge Unused Data",
         description="Remove all orphaned data blocks (materials, images, textures, etc.) after clearing",
@@ -45,7 +57,16 @@ class NAVIGATOR_OT_ClearBlockCache(bpy.types.Operator):
         return (context.edit_object is not None and context.mode == 'EDIT_MESH')
 
     def invoke(self, context, event):
+        # Blender remembers the last values, a hidden option must not stay enabled
+        if not self._shows_constant_materials(context):
+            self.clear_constant_materials = False
         return context.window_manager.invoke_props_dialog(self, width=400)
+
+    @staticmethod
+    def _shows_constant_materials(context):
+        """Legacy data: a developer tool, and only if the object has constant materials."""
+        return show_developer_tools(context) and any(
+            is_constant_material(slot.material) for slot in context.edit_object.material_slots)
 
     def draw(self, context):
         layout = self.layout
@@ -61,11 +82,12 @@ class NAVIGATOR_OT_ClearBlockCache(bpy.types.Operator):
 
         col = layout.column(align=True)
         
-        icon_id = get_icon("constant_mat_icon")
-        if icon_id:
-            col.prop(self, "clear_constant_materials", icon_value=icon_id)
-        else:
-            col.prop(self, "clear_constant_materials", icon='MATERIAL')
+        if self._shows_constant_materials(context):
+            icon_id = get_icon("constant_mat_icon")
+            if icon_id:
+                col.prop(self, "clear_constant_materials", icon_value=icon_id)
+            else:
+                col.prop(self, "clear_constant_materials", icon='MATERIAL')
         
         col.prop(self, "clear_vertex_groups", icon='GROUP_VERTEX')
         
@@ -74,6 +96,9 @@ class NAVIGATOR_OT_ClearBlockCache(bpy.types.Operator):
             col.prop(self, "clear_cache", icon_value=cache_icon)
         else:
             col.prop(self, "clear_cache", icon='MEMORY')
+
+        col.prop(self, "clear_marks", icon='PINNED')
+        col.prop(self, "clear_names", icon='SORTALPHA')
 
         layout.separator()
         
@@ -131,6 +156,18 @@ class NAVIGATOR_OT_ClearBlockCache(bpy.types.Operator):
                 if removed_count > 0:
                     self.report({'INFO'}, f"Removed {removed_count} cache properties")
                 total_cleared += removed_count
+
+            # 4. Persistent block marks
+            if self.clear_marks and remove_marks(obj.data):
+                self.report({'INFO'}, "Removed block marks")
+                total_cleared += 1
+
+            # 5. Custom names
+            if self.clear_names and remove_names(obj.data):
+                if "ctr_block_names" in obj:
+                    del obj["ctr_block_names"]
+                self.report({'INFO'}, "Removed block names")
+                total_cleared += 1
 
             # Clear 3D selection
             if original_mode == 'EDIT_MESH':

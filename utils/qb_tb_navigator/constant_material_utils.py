@@ -3,14 +3,17 @@ Constant Material Utilities
 Functions for validating and manipulating constant materials.
 """
 
+import re
+
 import bpy
 import bmesh
 from .qb_tb_navigation_utils import detect_block_from_selection
 
 
-def get_faces_by_material_name(obj, material_name):
+def get_faces_by_material_name(obj, material_name, bm=None):
     """
     Get face indices by material name (REINDEX-SAFE)
+    In edit mode pass the edit bmesh: obj.data.polygons is outdated until leaving it.
     """
     face_indices = []
 
@@ -23,9 +26,9 @@ def get_faces_by_material_name(obj, material_name):
     if material_index == -1:
         return []
 
-    for poly in obj.data.polygons:
-        if poly.material_index == material_index:
-            face_indices.append(poly.index)
+    for face in (bm.faces if bm is not None else obj.data.polygons):
+        if face.material_index == material_index:
+            face_indices.append(face.index)
 
     return face_indices
 
@@ -45,7 +48,7 @@ def is_valid_navigation_point(obj, material_name, bm=None):
     if not mat.get("ctr_is_navigation_point", False):
         return False, f"Material '{material_name}' is not marked as navigation point", None, None
 
-    face_indices = get_faces_by_material_name(obj, material_name)
+    face_indices = get_faces_by_material_name(obj, material_name, bm)
     if not face_indices:
         return False, f"No faces found with material '{material_name}'", None, None
 
@@ -216,3 +219,38 @@ def clear_all_constant_materials(obj, fallback_duplicate=True):
         pass
 
     return cleared_with_original, restored_with_fallback, failed_materials
+
+
+def is_constant_material(material):
+    return material is not None and material.get("ctr_block_type") is not None
+
+
+def get_base_material(material):
+    """
+    Return (base material, constant id). Regular materials are returned unchanged.
+    A constant material "<base>_ID<id>" gives its base, and its id names the block.
+    """
+    if material is None:
+        return None, ""
+
+    is_constant = is_constant_material(material)
+    base_name, separator, constant_id = material.name.rpartition("_ID")
+    if not separator:
+        base_name, constant_id = material.name, ""
+    base_name = re.sub(r'\.\d+$', '', base_name)
+    constant_id = re.sub(r'\.\d+$', '', constant_id)
+
+    base = None
+    if is_constant:
+        base = bpy.data.materials.get(material.get("ctr_original_material", ""))
+    if base is None and separator:
+        base = bpy.data.materials.get(base_name)
+    if base is None:
+        if not is_constant:
+            return material, ""     # regular material that happens to contain "_ID"
+        base = material.copy()
+        base.name = base_name
+        for key in ("ctr_block_type", "ctr_block_id", "ctr_original_material", "ctr_is_navigation_point"):
+            if key in base:
+                del base[key]
+    return base, constant_id

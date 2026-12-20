@@ -72,10 +72,6 @@ class ValidationHandler:
             if 'missing_uvs' in issues and not settings.export_missing_uvs:
                 continue
             
-            # Apply multiple materials filter
-            if 'multiple_materials' in issues and not settings.export_multiple_materials:
-                continue
-            
             # Object passed all filters
             valid_objects.append(obj)
             stats['total_exported'] += 1
