@@ -10,6 +10,9 @@ INFO_LABELS = frozenset({'quadblock', 'triblock', 'multiple_materials'})
 # UV tolerance used by the editor to join the center triangle with a neighbour
 EDITOR_UV_EPSILON = 1 / 256
 
+# The OBJ stores UVs with 6 decimals, so the editor never sees smaller errors
+OBJ_UV_DECIMALS = 6
+
 
 def get_real_issues(labels):
     """Remove the informative labels, leaving only actual problems."""
@@ -335,8 +338,7 @@ def get_face_uv_issues(obj, face_indices):
         for loop_idx in face.loop_indices:
             if loop_idx >= len(uv_data):
                 continue
-            uv = uv_data[loop_idx].uv
-            if uv.x < 0 or uv.x > 1 or uv.y < 0 or uv.y > 1:
+            if any(not 0 <= round(value, OBJ_UV_DECIMALS) <= 1 for value in uv_data[loop_idx].uv):
                 issues.append("invalid_uvs")
                 break
         if "invalid_uvs" in issues:

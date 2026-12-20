@@ -41,7 +41,7 @@ The **Validator** module checks meshes (whole objects or vertex groups) for issu
 | Quadblocks           | Valid quadblock objects.                                                                                |
 | Triblocks            | Valid triblock objects.                                                                                 |
 | Invalid Geometry     | Objects that are not a valid quadblock or triblock (including NGons).                                   |
-| Invalid UVs          | Objects with UVs outside 0-1 range.                                                                     |
+| Invalid UVs          | Objects with UVs outside 0-1 range, with the 6 decimals of the OBJ. |
 | Invalid Triblock UVs | Triblocks with incorrect UV arrangement.                                                                |
 | Degenerated UVs      | Objects where all UVs are identical.                                                                    |
 | NGons                | Objects with faces that have more than 4 vertices.                                                      |

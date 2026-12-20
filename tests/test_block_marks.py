@@ -629,6 +629,20 @@ class MultiMaterialValidationTest(BlockTestCase):
                 uvs[i].uv.x += shift
             self.assertEqual(analyze_faces_for_block(obj, range(4)), issues)
 
+    def test_uv_range_uses_the_precision_of_the_obj(self):
+        from blender_ctr_toolkit.utils.qb_tb_validator.qb_tb_analyzer import get_object_issues
+        for value, issues in ((1.0000002, []), (-7.5e-9, []), (1.00001, ["invalid_uvs"]), (-0.00001, ["invalid_uvs"])):
+            with self.subTest(value=value):
+                obj = grid(columns=2, rows=2)
+                obj.data.uv_layers[0].data[0].uv.x = value
+                self.assertEqual(get_object_issues(obj), issues)
+                path = os.path.join(tempfile.mkdtemp(), "uv.obj")
+                activate(obj)
+                bpy.ops.wm.obj_export(filepath=path, export_selected_objects=True)
+                with open(path) as file:
+                    uvs = [float(v) for line in file if line.startswith("vt ") for v in line.split()[1:3]]
+                self.assertEqual(any(v < 0 or v > 1 for v in uvs), bool(issues))
+
     def test_triblock_material_loss_is_reported(self):
         from blender_ctr_toolkit.utils.qb_tb_validator.qb_tb_analyzer import get_object_issues
         obj = triblock()
@@ -835,6 +849,38 @@ class BlockNamesTest(BlockTestCase):
         edit(obj, lambda: bpy.ops.list.toggle_block_origin(target="start"))
         self.assertEqual(origins(obj), set())
         self.assertEqual(len(layout(obj)), 4)
+
+    def test_unmarked_point_stays_in_the_list(self):
+        obj = grid()
+        navigate(obj, near(1, 1))
+        label = f"QB #{layout(obj)[(1, 1)]}"
+        edit(obj, lambda: bpy.ops.list.toggle_multi_selection(item_name=label))
+        edit(obj, lambda: bpy.ops.list.toggle_block_origin(target=label))
+        self.assertEqual(origins(obj), set())
+        (name, center), = names(obj).items()
+        self.assertEqual(center, (1, 1))
+        self.assertIn(name, obj["ctr_block_names"])
+        self.assertEqual(list(obj["multi_selected_items"].keys()), [name])
+        edit(obj, lambda: bpy.ops.list.toggle_block_origin(target=name))
+        self.assertEqual(origins(obj), {layout(obj)[(1, 1)]})
+        self.assertEqual(names(obj), {name: (1, 1)})
+
+    def test_add_navigation_point(self):
+        obj = grid(columns=8, rows=4)
+        add = bpy.ops.list.add_navigation_point
+        self.assertEqual(edit(obj, lambda: add(), near(1, 1)), {'FINISHED'})
+        self.assertEqual(edit(obj, lambda: add(), near(7, 3)), {'FINISHED'})
+        self.assertEqual(set(names(obj).values()), {(1, 1), (7, 3)})
+        self.assertEqual(len(origins(obj)), 2)
+        navigate(obj)
+        self.assertEqual(len(layout(obj)), 8)
+        # Existing names are kept
+        set_name(obj, near(3, 1), "start")
+        edit(obj, lambda: add())
+        self.assertEqual(len(names(obj)), 8)
+        self.assertEqual(names(obj)["start"], (3, 1))
+        self.assertEqual(origins(obj), set(layout(obj).values()))
+        self.assertEqual(edit(obj, lambda: add(), lambda f: False), {'CANCELLED'})
 
     def test_assign_name_and_navigation_point(self):
         obj = grid()
