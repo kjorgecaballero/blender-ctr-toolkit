@@ -5,6 +5,7 @@ Name blocks and convert the old constant materials. See utils/qb_tb_navigator/bl
 
 import bmesh
 import bpy
+from bpy.app.handlers import persistent
 
 from ...utils.qb_tb_navigator.block_cache import get_block_label
 from ...utils.qb_tb_navigator.block_marks import (
@@ -25,10 +26,20 @@ from ...utils.qb_tb_navigator.block_names import (
     get_selected_blocks,
     get_selected_names,
     make_random_name,
+    refresh_name_cache,
     rename_list_references,
     set_block_names,
     set_origins,
 )
+
+
+@persistent
+def update_list_after_undo(*_):
+    """In edit mode Blender only undoes the mesh, and the list is stored in the object."""
+    context = bpy.context
+    for obj in context.view_layer.objects:
+        if obj.type == 'MESH' and obj.mode == 'EDIT':
+            refresh_name_cache(context.scene, obj, bmesh.from_edit_mesh(obj.data))
 
 
 def _find_blocks_to_assign(obj, bm):

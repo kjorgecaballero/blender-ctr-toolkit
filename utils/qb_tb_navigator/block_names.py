@@ -238,6 +238,35 @@ def get_cached_names(obj):
         return {}
 
 
+def refresh_name_cache(scene, obj, bm):
+    """Update the list if it doesn't match the mesh. Returns True if it changed."""
+    name_layer = get_name_layer(bm)
+    origin_layer = bm.faces.layers.int.get(BLOCK_ORIGIN_ATTR)
+    id_layer = bm.faces.layers.int.get(BLOCK_ID_ATTR)
+    cached = get_cached_names(obj)
+    if id_layer is None:
+        if cached:
+            store_name_cache(obj, [])
+        return bool(cached)
+
+    # Finding the blocks is slow in big meshes, so compare the faces first
+    stored = set()
+    for face in bm.faces:
+        name = face[name_layer] if name_layer is not None else b""
+        origin = bool(face[origin_layer]) if origin_layer is not None else False
+        if name or origin:
+            stored.add((name.decode(), face[id_layer], origin))
+    if stored == {(label if info["named"] else "", info["id"], info["origin"]) for label, info in cached.items()}:
+        return False
+
+    store_name_cache(obj, read_intact_blocks(bm))
+    labels = {info["id"]: label for label, info in get_cached_names(obj).items()}
+    rename_list_references(scene, obj, {
+        label: labels[info["id"]] for label, info in cached.items()
+        if labels.get(info["id"], label) != label})
+    return True
+
+
 def rename_list_references(scene, obj, renamed):
     """Update the list groups and checks after renaming. renamed: {old: new, '' if removed}"""
     if GROUPS_PROP in scene:

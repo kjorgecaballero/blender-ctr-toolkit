@@ -865,6 +865,23 @@ class BlockNamesTest(BlockTestCase):
         self.assertEqual(origins(obj), {layout(obj)[(1, 1)]})
         self.assertEqual(names(obj), {name: (1, 1)})
 
+    def test_list_is_updated_after_undo(self):
+        from blender_ctr_toolkit.operators.qb_tb_list.block_names import update_list_after_undo
+        self.assertIn(update_list_after_undo, bpy.app.handlers.undo_post)
+        self.assertIn(update_list_after_undo, bpy.app.handlers.redo_post)
+        obj = self.named_grid()
+        before = obj["ctr_block_names"]
+        obj["multi_selected_items"] = {"start": True}
+        edit(obj, lambda: bpy.ops.list.assign_block(target="start", name="finish"))
+        after = obj["ctr_block_names"]
+        # Like an undo in edit mode: the mesh changes and the object doesn't
+        edit(obj, lambda: bpy.ops.list.assign_block(target="finish", name="start"))
+        obj["ctr_block_names"] = after
+        obj["multi_selected_items"] = {"finish": True}
+        edit(obj, lambda: update_list_after_undo(bpy.context.scene))
+        self.assertEqual(obj["ctr_block_names"], before)
+        self.assertEqual(list(obj["multi_selected_items"].keys()), ["start"])
+
     def test_add_navigation_point(self):
         obj = grid(columns=8, rows=4)
         add = bpy.ops.list.add_navigation_point
