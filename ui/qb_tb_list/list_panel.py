@@ -5,10 +5,13 @@ Quadblock/Triblock List Panel - Main UI
 import bpy
 from bpy.types import Panel
 
-from .list_helpers import get_material_image_icon, get_block_material_name, get_list_sort_key
+from .list_helpers import get_material_image_icon, get_block_material_name, get_list_sort_key, get_named_items, has_constant_materials as has_constants
 from ...addon_updater_ops import updater
 from ..help_utils import draw_help_buttons
 from ...icons import get_icon
+from ...utils.qb_tb_navigator.block_names import get_cached_names
+from ...utils.compat import show_developer_tools
+from ...utils.qb_tb_validator.qb_tb_validation import get_real_issues
 
 def _icon(name, fallback):
     ico = get_icon(name)
@@ -75,36 +78,11 @@ class LIST_PT_BlockListPanel(Panel):
                         continue
 
         elif scene.list_display_type == 'CONSTANT_MATERIALS':
-            # scan material slots for constant materials
-            for slot in obj.material_slots:
-                mat = slot.material
-                if not mat:
-                    continue
-                block_type = mat.get("ctr_block_type")
-                if block_type is None:
-                    continue
-                block_id = mat.get("ctr_block_id", 0)
-                original_material = mat.get("ctr_original_material", "Unknown")
-                is_nav_point = mat.get("ctr_is_navigation_point", False)
-
-                if (block_type == "quadblock" and scene.list_filter_cm_qb) or \
-                   (block_type == "triblock" and scene.list_filter_cm_tb):
-                    display_items.append({
-                        'type': 'constant_material',
-                        'name': mat.name,
-                        'block_type': block_type,
-                        'block_id': block_id,
-                        'original_material': original_material,
-                        'is_nav_point': is_nav_point,
-                        'data': mat
-                    })
-                    if block_type == "quadblock":
-                        display_counts["qb"] += 1
-                    else:
-                        display_counts["tb"] += 1
-                    display_counts["total"] += 1
-                    if is_nav_point:
-                        nav_point_count += 1
+            display_items = get_named_items(obj, scene)
+            for item in display_items:
+                display_counts["qb" if item['block_type'] == "quadblock" else "tb"] += 1
+                display_counts["total"] += 1
+                nav_point_count += item.get('is_nav_point', False)
 
         # Mode selector
         mode_row = main_col.row()
@@ -131,18 +109,26 @@ class LIST_PT_BlockListPanel(Panel):
                                  has_vertex_groups=has_block_vg, has_detected_blocks=has_detected)
 
         else:  # CONSTANT_MATERIALS
-            has_const = any(slot.material and slot.material.get("ctr_block_type") is not None for slot in obj.material_slots)
+            has_const = has_constants(obj)
+            has_items = has_const or bool(display_items)
             has_detected = ("quadblock_centers" in obj and obj["quadblock_centers"]) or \
                            ("triblock_faces" in obj and obj["triblock_faces"])
 
             row1 = main_col.row(align=True)
-            if has_detected:
-                row1.operator("list.assign_constant_material", text="Assign", **_icon("material_icon", 'MATERIAL'))
-            if has_const:
-                row1.operator("list.clear_constant_material", text="Clear", **_icon("clear_icon", 'TRASH'))
+            row1.operator("list.assign_block", text="Assign", icon='CHECKMARK')
+            if get_cached_names(obj):
+                row1.operator("list.clear_block_names", text="Clear", **_icon("clear_icon", 'TRASH'))
+
+            if has_const and show_developer_tools(context):
+                # Files from versions that stored names and navigation points in materials
+                dev_box = main_col.box()
+                dev_box.label(text="Developer Tools: Constant Materials", icon='TOOL_SETTINGS')
+                dev_row = dev_box.row(align=True)
+                dev_row.operator("list.convert_constant_materials", text="Convert", **_icon("constant_mat_icon", 'MATERIAL'))
+                dev_row.operator("list.clear_constant_material", text="Discard", **_icon("clear_icon", 'TRASH'))
 
             row2 = main_col.row(align=True)
-            if has_const:
+            if has_items:
                 group_text = scene.list_active_group if scene.list_active_group else "Groups"
                 row2.operator("list.group_management_dialog", text=group_text, icon='GROUP')
                 row2.operator("list.select_list_from_block", text="Check", **_icon("check_icon", 'CHECKBOX_HLT'))
@@ -199,7 +185,7 @@ class LIST_PT_BlockListPanel(Panel):
                 'INVALID_TRIBLOCK_UVS': "Invalid Triblock UVs",
                 'DEGENERATED_UVS': "Degenerated UVs",
                 'OUT_OF_RANGE': "Out of Range",
-                'MULTIPLE_MATERIALS': "Multiple Mats",
+                'TRIBLOCK_MATERIAL_LOSS': "Material Loss",
                 'MISSING_UVS': "Missing UVs",
             }.get(scene.list_issue_filter, "All")
             right_col.menu("LIST_MT_IssueFilterMenu", text=issue_text, icon='ERROR')
@@ -222,7 +208,7 @@ class LIST_PT_BlockListPanel(Panel):
             if scene.list_navigation_filter == 'NAVIGATION_POINTS':
                 nav_text = "Navigation"
             elif scene.list_navigation_filter == 'NON_NAVIGATION':
-                nav_text = "Constant"
+                nav_text = "Only Named"
             nav_icon = get_icon("nav_point_icon")
             if nav_icon:
                 right_col.menu("LIST_MT_NavigationFilterMenu", text=nav_text, icon_value=nav_icon)
@@ -310,7 +296,7 @@ class LIST_PT_BlockListPanel(Panel):
         else:
             mat_filter = scene.list_material_filter_cm
             if mat_filter:
-                filtered_items = [it for it in filtered_items if it['name'] == mat_filter]
+                filtered_items = [it for it in filtered_items if it.get('material') == mat_filter]
 
         # Navigation filter (only for CONSTANT_MATERIALS)
         if scene.list_display_type == 'CONSTANT_MATERIALS':
@@ -344,8 +330,8 @@ class LIST_PT_BlockListPanel(Panel):
                 material_match = False
                 if scene.list_display_type == 'VERTEX_GROUPS' and it.get('material'):
                     material_match = search_text in it['material'].lower()
-                elif scene.list_display_type == 'CONSTANT_MATERIALS' and it.get('original_material'):
-                    material_match = search_text in it['original_material'].lower()
+                elif scene.list_display_type == 'CONSTANT_MATERIALS' and it.get('material'):
+                    material_match = search_text in it['material'].lower()
                 if name_match or type_match or id_match or material_match:
                     new_filtered.append(it)
             filtered_items = new_filtered
@@ -360,7 +346,7 @@ class LIST_PT_BlockListPanel(Panel):
                 new_filtered = []
                 for it in filtered_items:
                     item_issues = issues_dict.get(it['name'], [])
-                    real_issues = [i for i in item_issues if i not in ('quadblock', 'triblock')]
+                    real_issues = get_real_issues(item_issues)
                     if issue_filter == 'VALID':
                         if ('quadblock' in item_issues or 'triblock' in item_issues) and len(real_issues) == 0:
                             new_filtered.append(it)
@@ -382,8 +368,8 @@ class LIST_PT_BlockListPanel(Panel):
                     elif issue_filter == 'OUT_OF_RANGE':
                         if 'out_of_range' in item_issues:
                             new_filtered.append(it)
-                    elif issue_filter == 'MULTIPLE_MATERIALS':
-                        if 'multiple_materials' in item_issues:
+                    elif issue_filter == 'TRIBLOCK_MATERIAL_LOSS':
+                        if 'triblock_material_loss' in item_issues:
                             new_filtered.append(it)
                     elif issue_filter == 'MISSING_UVS':
                         if 'missing_uvs' in item_issues:
@@ -477,8 +463,7 @@ class LIST_PT_BlockListPanel(Panel):
                             issues_dict = dict(obj["vertex_group_issues"])
                             item_issues = issues_dict.get(item['name'], [])
                             if item_issues:
-                                non_type = [iss for iss in item_issues if iss not in ('quadblock', 'triblock')]
-                                if non_type:
+                                if get_real_issues(item_issues):
                                     right_icon = row.row(align=True)
                                     right_icon.alignment = 'RIGHT'
                                     warn_icon = get_icon("warning_icon")
@@ -502,6 +487,27 @@ class LIST_PT_BlockListPanel(Panel):
                                 middle.label(text=display_text, icon_value=const_icon)
                             else:
                                 middle.label(text=display_text, icon='MATERIAL')
+
+                    elif item['type'] == 'block_name':
+                        material_icon = get_material_image_icon(item['material'])
+                        if isinstance(material_icon, int) and material_icon != 0:
+                            middle.label(text=item['name'], icon_value=material_icon)
+                        else:
+                            middle.label(text=item['name'], icon='MATERIAL')
+                        right_side = row.row(align=True)
+                        right_side.alignment = 'RIGHT'
+                        rename_op = right_side.operator("list.assign_block", text="", icon='GREASEPENCIL', emboss=False)
+                        rename_op.target = item['name']
+                        is_nav = item['is_nav_point']
+                        nav_icon_val = get_icon("nav_point_icon") if is_nav else 0
+                        if nav_icon_val:
+                            nav_op = right_side.operator("list.toggle_block_origin",
+                                                         text="", icon_value=nav_icon_val, emboss=False)
+                        else:
+                            fallback = 'PIVOT_ACTIVE' if is_nav else 'RADIOBUT_OFF'
+                            nav_op = right_side.operator("list.toggle_block_origin",
+                                                         text="", icon=fallback, emboss=False)
+                        nav_op.target = item['name']
 
                     # Toggle navigation button for constant materials
                     if item['type'] == 'constant_material':
@@ -572,15 +578,14 @@ class LIST_PT_BlockListPanel(Panel):
                         else:
                             message = "No vertex groups found with current filters."
                 else:
-                    if not has_constant_materials and not has_detected_blocks:
+                    if not scene.list_filter_cm_qb and not scene.list_filter_cm_tb:
+                        message = "Both QB and TB filters are off"
+                    elif not has_detected_blocks:
                         message = "No blocks detected. Run 'Navigate' first."
-                    elif not has_constant_materials and has_detected_blocks:
-                        message = "No constant materials assigned yet. Click 'Assign'."
+                    elif scene.list_filter_cm_qb and scene.list_filter_cm_tb:
+                        message = "No named blocks or navigation points yet."
                     else:
-                        if not scene.list_filter_cm_qb and not scene.list_filter_cm_tb:
-                            message = "Both QB and TB filters are off"
-                        else:
-                            message = "No constant materials found with current filters."
+                        message = "No named blocks found with current filters."
             else:
                 if scene.list_display_type == 'CONSTANT_MATERIALS' and scene.list_material_filter_cm:
                     message = f"No items match material filter: {scene.list_material_filter_cm}"

@@ -7,6 +7,7 @@ import bpy
 from bpy.types import Operator, PropertyGroup
 from bpy.props import StringProperty, CollectionProperty
 from ...icons import get_icon
+from ...utils.qb_tb_navigator.block_names import get_cached_names
 
 _active_management_dialog = None
 
@@ -16,11 +17,12 @@ def _get_checked_materials(context):
     if not obj or "multi_selected_items" not in obj:
         return []
     multi = dict(obj["multi_selected_items"])
-    # Verify that they are actually constant materials
+    # Verify that they are actually named blocks or constant materials
+    names = get_cached_names(obj)
     result = []
     for name in multi.keys():
         mat = bpy.data.materials.get(name)
-        if mat and mat.get("ctr_block_type") is not None:
+        if name in names or (mat and mat.get("ctr_block_type") is not None):
             result.append(name)
     return result
 
@@ -49,7 +51,7 @@ def _refresh_groups_collection(collection, scene):
 class LIST_OT_GroupManagementDialog(Operator):
     bl_idname = "list.group_management_dialog"
     bl_label = "Manage Groups"
-    bl_description = "Manage constant material groups: add/remove checked blocks, create/delete groups"
+    bl_description = "Manage groups of named blocks: add/remove checked blocks, create/delete groups"
     bl_options = {'REGISTER'}
 
     groups_collection: CollectionProperty(type=GroupItem)
@@ -64,7 +66,9 @@ class LIST_OT_GroupManagementDialog(Operator):
         obj = context.edit_object
         if not obj or context.scene.list_display_type != 'CONSTANT_MATERIALS':
             return False
-        # Check if there is at least one constant material on the object
+        # Check if there is at least one named block or constant material on the object
+        if get_cached_names(obj):
+            return True
         for slot in obj.material_slots:
             if slot.material and slot.material.get("ctr_block_type") is not None:
                 return True
@@ -235,7 +239,7 @@ class LIST_OT_DeleteGroupSimple(Operator):
 class LIST_OT_AddToSingleGroup(Operator):
     bl_idname = "list.add_to_single_group"
     bl_label = "Add to Group"
-    bl_description = "Add checked constant materials to the selected group"
+    bl_description = "Add checked blocks to the selected group"
     bl_options = {'REGISTER'}
 
     group_name: StringProperty()
@@ -248,7 +252,7 @@ class LIST_OT_AddToSingleGroup(Operator):
         scene = context.scene
         checked = _get_checked_materials(context)
         if not checked:
-            self.report({'WARNING'}, "No constant materials checked.")
+            self.report({'WARNING'}, "No named blocks checked.")
             return {'CANCELLED'}
 
         group_name = self.group_name
@@ -278,7 +282,7 @@ class LIST_OT_AddToSingleGroup(Operator):
         groups[group_name] = list(existing | to_add)
         scene["constant_material_groups"] = json.dumps(groups)
 
-        msg = f"Added {len(to_add)} material(s) to group '{group_name}'."
+        msg = f"Added {len(to_add)} block(s) to group '{group_name}'."
         if already_present:
             msg += f" {len(already_present)} already present."
 
@@ -289,7 +293,7 @@ class LIST_OT_AddToSingleGroup(Operator):
 class LIST_OT_RemoveFromSingleGroup(Operator):
     bl_idname = "list.remove_from_single_group"
     bl_label = "Remove from Group"
-    bl_description = "Remove checked constant materials from the selected group"
+    bl_description = "Remove checked blocks from the selected group"
     bl_options = {'REGISTER'}
 
     group_name: StringProperty()
@@ -302,7 +306,7 @@ class LIST_OT_RemoveFromSingleGroup(Operator):
         scene = context.scene
         checked = _get_checked_materials(context)
         if not checked:
-            self.report({'WARNING'}, "No constant materials checked.")
+            self.report({'WARNING'}, "No named blocks checked.")
             return {'CANCELLED'}
 
         group_name = self.group_name
@@ -330,7 +334,7 @@ class LIST_OT_RemoveFromSingleGroup(Operator):
             groups[group_name] = new_list
         scene["constant_material_groups"] = json.dumps(groups)
         removed = original_len - len(new_list)
-        self.report({'INFO'}, f"Removed {removed} material(s) from group '{group_name}'.")
+        self.report({'INFO'}, f"Removed {removed} block(s) from group '{group_name}'.")
         return {'FINISHED'}
 
 

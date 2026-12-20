@@ -1,35 +1,9 @@
 """
 QB/TB Navigation Utilities
 Core algorithms for quadblock and triblock detection and analysis
-Optional group calculation for performance 
-Added functions for detecting block centers from complete face selection
 """
 
-import bpy
-import bmesh
-from mathutils import Vector
-from collections import defaultdict, deque
-
-
-class QbTbBlockResult:
-    """Container for quadblock and triblock detection results"""
-    def __init__(self):
-        self.quadblock_centers = []
-        self.triblock_centers = []
-        self.used_faces = set()
-        self.visited_verts = set()
-        self.visited_faces = set()
-        self.quadblock_groups = {}
-        self.triblock_groups = {}
-        self.quad_group_members = defaultdict(list)
-        self.tri_group_members = defaultdict(list)
-
-        # Fast lookup structures
-        self.face_to_quadblock = {}
-        self.face_to_triblock = {}
-        self.quadblock_faces_map = defaultdict(list)
-        self.triblock_faces_map = defaultdict(list)
-
+from collections import defaultdict
 
 
 # CORE VALIDATION FUNCTIONS FOR QUADBLOCKS AND TRIBLOCKS
@@ -176,7 +150,6 @@ def is_valid_triblock(central_face, adjacent_faces):
 def get_quadblock_vertices(center_vert):
     """Get ALL vertices of a quadblock (center + 8 adjacent)"""
     vertices = set([center_vert])
-    # Note: the 8 adjacent vertices come from the 4 faces
     for face in center_vert.link_faces:
         for vert in face.verts:
             if vert != center_vert:
@@ -297,51 +270,52 @@ def detect_block_from_selection(selected_faces):
 
 
 
+def detect_selected_block(bm):
+    """
+    Detect the valid block picked by the user: its 4 faces, a quadblock center vertex, or a
+    triblock center face. Only looks at the geometry, the block may not be known yet.
+    Returns tuple: (center_element, block_type) or (None, None)
+    """
+    faces = [f for f in bm.faces if f.select]
+    verts = [v for v in bm.verts if v.select]
+
+    if len(faces) == 4:
+        return detect_block_from_selection(faces)
+    if len(verts) == 1 and is_quadblock_center(verts[0]):
+        return verts[0], 'QUADBLOCK'
+    if len(faces) == 1 and is_triangle_face(faces[0]) \
+            and is_valid_triblock(faces[0], find_adjacent_triangular_faces(faces[0])):
+        return faces[0], 'TRIBLOCK'
+    return None, None
+
+
+
 # GRAPH AND GROUPING FUNCTIONS FOR QUADBLOCKS AND TRIBLOCKS
+
+
+def _build_adjacency_graph(centers, get_vertices):
+    """Connect blocks that share at least one vertex"""
+    adjacency = defaultdict(set)
+    blocks_by_vertex = defaultdict(list)
+
+    for center in centers:
+        for vertex in get_vertices(center):
+            for other in blocks_by_vertex[vertex]:
+                adjacency[center].add(other)
+                adjacency[other].add(center)
+            blocks_by_vertex[vertex].append(center)
+
+    return adjacency
 
 
 def build_adjacency_graph_quads(quadblock_centers):
     """Build adjacency graph where quadblocks are connected if they share at least one vertex"""
-    adjacency = defaultdict(set)
-
-    quadblock_data = []
-    for center in quadblock_centers:
-        vertices = get_quadblock_vertices(center)
-        quadblock_data.append((center, vertices))
-
-    n = len(quadblock_data)
-    for i in range(n):
-        center_i, vertices_i = quadblock_data[i]
-        for j in range(i + 1, n):
-            center_j, vertices_j = quadblock_data[j]
-
-            if vertices_i.intersection(vertices_j):
-                adjacency[center_i].add(center_j)
-                adjacency[center_j].add(center_i)
-
-    return adjacency
+    return _build_adjacency_graph(quadblock_centers, get_quadblock_vertices)
 
 
 def build_adjacency_graph_tris(triblock_centers):
     """Build adjacency graph where triblocks are connected if they share at least one vertex"""
-    adjacency = defaultdict(set)
-
-    triblock_data = []
-    for center in triblock_centers:
-        vertices = get_triblock_vertices(center)
-        triblock_data.append((center, vertices))
-
-    n = len(triblock_data)
-    for i in range(n):
-        center_i, vertices_i = triblock_data[i]
-        for j in range(i + 1, n):
-            center_j, vertices_j = triblock_data[j]
-
-            if vertices_i.intersection(vertices_j):
-                adjacency[center_i].add(center_j)
-                adjacency[center_j].add(center_i)
-
-    return adjacency
+    return _build_adjacency_graph(triblock_centers, get_triblock_vertices)
 
 
 def greedy_coloring_with_adjacency(centers, adjacency, max_colors=8):
@@ -408,7 +382,7 @@ def assign_groups_with_vertex_separation_tris(triblock_centers):
 
 
 
-# BFS DETECTION FOR QUADBLOCKS AND TRIBLOCKS
+# NEIGHBOUR SEARCH FOR QUADBLOCKS AND TRIBLOCKS
 
 
 def find_adjacent_quadblock_centers(center_vert, used_faces):
@@ -439,12 +413,11 @@ def find_adjacent_quadblock_centers(center_vert, used_faces):
 
 
 def get_all_vertices_from_edges(face):
-    """Get all vertices from face edges"""
-    vertices = set()
-    for edge in face.edges:
-        for vert in edge.verts:
-            vertices.add(vert)
-    return vertices
+    """
+    Get all vertices from face edges, in a fixed order: the order of a set changes between
+    runs, and with it the blocks found where several layouts compete.
+    """
+    return list(dict.fromkeys(vert for edge in face.edges for vert in edge.verts))
 
 
 def find_triangular_faces_through_vertices(central_face, used_faces):
@@ -507,130 +480,3 @@ def find_quadblocks_from_triblock_vertices(tri_center, used_faces, bm):
                     potential_quadblocks.append(other_vertex)
 
     return potential_quadblocks
-
-
-def find_qb_tb_with_groups(start_element, bm, used_faces_initial=None, skip_grouping=False):
-    """
-    Find both quadblocks and triblocks and intelligently group them
-    If skip_grouping=True, group calculation is skipped (for multi-navigation point optimization)
-    """
-    result = QbTbBlockResult()
-    used_faces = used_faces_initial.copy() if used_faces_initial else set()
-
-    quad_queue = deque()
-    tri_queue = deque()
-
-    # Initialize with start element
-    if isinstance(start_element, bmesh.types.BMVert) and is_quadblock_center(start_element):
-        quad_queue.append(start_element)
-        result.visited_verts.add(start_element)
-        initial_faces = get_quadblock_faces(start_element)
-        used_faces.update(initial_faces)
-        result.used_faces.update(initial_faces)
-        result.quadblock_centers.append(start_element)
-
-        for face in initial_faces:
-            result.face_to_quadblock[face.index] = start_element.index
-            result.quadblock_faces_map[start_element.index].append(face.index)
-
-    elif isinstance(start_element, bmesh.types.BMFace) and is_triangle_face(start_element):
-        adjacent_faces = find_adjacent_triangular_faces(start_element)
-        if is_valid_triblock(start_element, adjacent_faces):
-            tri_queue.append(start_element)
-            result.visited_faces.add(start_element)
-            initial_faces = get_triblock_faces(start_element)
-            used_faces.update(initial_faces)
-            result.used_faces.update(initial_faces)
-            result.triblock_centers.append(start_element)
-
-            for face in initial_faces:
-                result.face_to_triblock[face.index] = start_element.index
-                result.triblock_faces_map[start_element.index].append(face.index)
-    else:
-        return result
-
-    # BFS process to find all connected blocks
-    while quad_queue or tri_queue:
-        while quad_queue:
-            current_quad = quad_queue.popleft()
-
-            adjacent_quads = find_adjacent_quadblock_centers(current_quad, used_faces)
-            for next_quad in adjacent_quads:
-                if next_quad not in result.visited_verts:
-                    new_faces = get_quadblock_faces(next_quad)
-                    if not new_faces.intersection(used_faces):
-                        used_faces.update(new_faces)
-                        result.used_faces.update(new_faces)
-                        result.visited_verts.add(next_quad)
-                        result.quadblock_centers.append(next_quad)
-
-                        for face in new_faces:
-                            result.face_to_quadblock[face.index] = next_quad.index
-                            result.quadblock_faces_map[next_quad.index].append(face.index)
-
-                        quad_queue.append(next_quad)
-
-            adjacent_tris = find_triblocks_from_quadblock_edges(current_quad, used_faces, bm)
-            for tri_center in adjacent_tris:
-                if tri_center not in result.visited_faces:
-                    adjacent_faces = find_adjacent_triangular_faces(tri_center)
-                    if is_valid_triblock(tri_center, adjacent_faces):
-                        tri_faces = set([tri_center] + adjacent_faces)
-                        if not tri_faces.intersection(used_faces):
-                            used_faces.update(tri_faces)
-                            result.used_faces.update(tri_faces)
-                            result.visited_faces.add(tri_center)
-                            result.triblock_centers.append(tri_center)
-
-                            for face in tri_faces:
-                                result.face_to_triblock[face.index] = tri_center.index
-                                result.triblock_faces_map[tri_center.index].append(face.index)
-
-                            tri_queue.append(tri_center)
-
-        while tri_queue:
-            current_tri = tri_queue.popleft()
-
-            connected_tris = find_triangular_faces_through_vertices(current_tri, used_faces)
-            for next_tri in connected_tris:
-                if next_tri not in result.visited_faces:
-                    adjacent_faces = find_adjacent_triangular_faces(next_tri)
-                    if is_valid_triblock(next_tri, adjacent_faces):
-                        tri_faces = set([next_tri] + adjacent_faces)
-                        if not tri_faces.intersection(used_faces):
-                            used_faces.update(tri_faces)
-                            result.used_faces.update(tri_faces)
-                            result.visited_faces.add(next_tri)
-                            result.triblock_centers.append(next_tri)
-
-                            for face in tri_faces:
-                                result.face_to_triblock[face.index] = next_tri.index
-                                result.triblock_faces_map[next_tri.index].append(face.index)
-
-                            tri_queue.append(next_tri)
-
-            connected_quads = find_quadblocks_from_triblock_vertices(current_tri, used_faces, bm)
-            for quad_center in connected_quads:
-                if quad_center not in result.visited_verts:
-                    new_faces = get_quadblock_faces(quad_center)
-                    if not new_faces.intersection(used_faces):
-                        used_faces.update(new_faces)
-                        result.used_faces.update(new_faces)
-                        result.visited_verts.add(quad_center)
-                        result.quadblock_centers.append(quad_center)
-
-                        for face in new_faces:
-                            result.face_to_quadblock[face.index] = quad_center.index
-                            result.quadblock_faces_map[quad_center.index].append(face.index)
-
-                        quad_queue.append(quad_center)
-
-    # Apply grouping algorithm only if not skipped
-    if not skip_grouping:
-        if result.quadblock_centers:
-            result.quadblock_groups, result.quad_group_members = assign_groups_with_vertex_separation_quads(result.quadblock_centers)
-
-        if result.triblock_centers:
-            result.triblock_groups, result.tri_group_members = assign_groups_with_vertex_separation_tris(result.triblock_centers)
-
-    return result

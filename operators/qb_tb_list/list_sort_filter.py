@@ -99,7 +99,7 @@ class LIST_OT_SetMaterialFilter(Operator):
 class LIST_OT_SetIssueFilterAll(Operator):
     bl_idname = "list.set_issue_filter_all"
     bl_label = "All"
-    bl_description = "Show all blocks (valid and invalid) – no filtering"
+    bl_description = "Show all blocks (valid and invalid), no filtering"
     bl_options = {'REGISTER'}
 
     def execute(self, context):
@@ -195,14 +195,14 @@ class LIST_OT_SetIssueFilterOutOfRange(Operator):
         return {'FINISHED'}
 
 
-class LIST_OT_SetIssueFilterMultipleMaterials(Operator):
-    bl_idname = "list.set_issue_filter_multiple_materials"
-    bl_label = "Multiple Materials"
-    bl_description = "Show blocks whose faces use more than one material"
+class LIST_OT_SetIssueFilterTriblockMaterialLoss(Operator):
+    bl_idname = "list.set_issue_filter_triblock_material_loss"
+    bl_label = "Triblock Material Loss"
+    bl_description = "Show triblocks where the editor will drop the material of one face"
     bl_options = {'REGISTER'}
 
     def execute(self, context):
-        context.scene.list_issue_filter = 'MULTIPLE_MATERIALS'
+        context.scene.list_issue_filter = 'TRIBLOCK_MATERIAL_LOSS'
         return {'FINISHED'}
 
 
@@ -219,5 +219,5 @@ classes = [
     LIST_OT_SetIssueFilterDegeneratedUVs,
     LIST_OT_SetIssueFilterMissingUVs,
     LIST_OT_SetIssueFilterOutOfRange,
-    LIST_OT_SetIssueFilterMultipleMaterials,
+    LIST_OT_SetIssueFilterTriblockMaterialLoss,
 ]

@@ -38,7 +38,7 @@ def get_object_issues(obj):
     # UV VALIDATION using analyze_faces_for_block
     # Get all face indices of the object
     all_face_indices = list(range(len(obj.data.polygons)))
-    uv_issues = analyze_faces_for_block(obj, all_face_indices)
+    uv_issues = analyze_faces_for_block(obj, all_face_indices, fixed_order=True)
     
     # Map the issues returned by analyze_faces_for_block to the expected labels
     if "invalid_uvs" in uv_issues:
@@ -49,7 +49,8 @@ def get_object_issues(obj):
         issues.append("invalid_triblock_uvs")
     if "missing_uvs" in uv_issues: 
         issues.append("missing_uvs")
-
+    if "triblock_material_loss" in uv_issues:
+        issues.append("triblock_material_loss")
     
     if not is_object_in_range(obj):
         issues.append("out_of_range")

@@ -41,13 +41,16 @@ Enabled = allow exporting objects with that issue.
 | Invalid UVs          | Allows objects with UVs outside 0-1 range.      |
 | Invalid Triblock UVs | Allows triblocks with incorrect UV arrangement. |
 | Degenerated UVs      | Allows objects with zero area UVs.              |
-| Multiple Materials   | Allows blocks using more than one material.     |
+
+Blocks with a different material on each face are always exported, since Crash Team Editor supports one material per face.
+
+> **Triblocks:** the editor joins the centre triangle with a neighbour whose UVs match, and the result takes the centre material. Give the centre the same material as one of those neighbours, otherwise one material is lost (the addon warns about it).
 
 > **Note:** The out‑of‑range check always uses a fixed bounding box of 1000 units (from -500 to 500 on each axis), centred at the world origin. The optional **Range Box** object is only a visual reference; it is not required for the filter to work.
 
 ### 5. Duplicates
 
-- **Export Duplicates** – instead of exporting original blocks, duplicates every detected block by group and exports those duplicates.
+- **Export Duplicates** – instead of exporting original blocks, creates one object per detected block and exports those objects. Blocks are detected again on every export, so it always matches the current geometry.
 - **Export Processed** – after duplication, the duplicated objects are also processed through the normal export pipeline. The final OBJ is saved inside an `export/` subfolder.
 
 ### 6. Output
@@ -85,14 +88,14 @@ After export, Blender's info line reports:
 
 ## Workflow Example (Massive Tile Duplication)
 
-1. Run **Navigator -> Find Blocks** to detect all blocks.
+1. Run **Navigator -> Navigate** once to check that all blocks are detected.
 2. _(Optional)_ Add a **Range Box** (`Shift+A` -> `CTR` -> `Range Box`) if you want a visual reference of the 1000‑unit limit.
 3. Open export dialog: `File -> Export -> Qb/Tb (.obj)`.
 4. Enable **Export Duplicates** and **Export Processed**.
 5. Disable **Out of Range** to keep all objects (including those outside the 1000‑unit area).
 6. Enable **Copy Textures** and **Remap Textures** if needed.
 7. Click Export. The addon will:
-   - Duplicate every detected block by group.
+   - Create one object per detected block.
    - Export duplicates to a `duplicates/` folder.
    - Export processed objects (with material renaming) to an `export/` subfolder.
    - Copy textures and remap material nodes.
@@ -108,5 +111,5 @@ After export, Blender's info line reports:
 | Quick export does nothing                    | First perform a regular export to save the export location.                                                                                                                                                                                                                                    |
 | Textures not copied                          | Enable **Copy Textures** and ensure textures are not packed (packed textures are saved as files).                                                                                                                                                                                              |
 | Out of range filtering ignored               | The filter always uses the fixed 1000‑unit boundary. The Range Box is only visual.                                                                                                                                                                                                             |
-| Duplicates not created                       | Run `Navigator -> Find Blocks` before exporting.                                                                                                                                                                                                                                               |
+| Duplicates not created | Make the track the active object. If no blocks are found, select one block and run `Navigator -> Navigate`. |
 | Not all quadblocks or triblocks are exported | Check which **Issue Filtering** options are enabled (e.g., Invalid UVs, Out of Range). Disable them temporarily to see if more blocks appear. Use the **Validator** module (Objects scope, filter `All Invalid`) to identify which blocks have issues, then fix those issues before exporting. |

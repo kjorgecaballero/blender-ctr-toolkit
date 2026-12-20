@@ -7,7 +7,9 @@ import bmesh
 from bpy.types import Operator
 from bpy.props import StringProperty, BoolProperty
 
-from ...ui.qb_tb_list.list_helpers import get_block_material_name, get_list_sort_key
+from ...ui.qb_tb_list.list_helpers import get_block_material_name, get_named_items
+from ...utils.qb_tb_navigator.block_names import get_cached_names, select_named_faces
+from ...utils.qb_tb_validator.qb_tb_validation import get_real_issues
 
 
 def _get_filtered_display_items(context, obj, scene):
@@ -43,22 +45,7 @@ def _get_filtered_display_items(context, obj, scene):
                     continue
 
     elif display_type == 'CONSTANT_MATERIALS':
-        for slot in obj.material_slots:
-            mat = slot.material
-            if not mat:
-                continue
-            block_type = mat.get("ctr_block_type")
-            if block_type is None:
-                continue
-            if (block_type == "quadblock" and scene.list_filter_cm_qb) or \
-               (block_type == "triblock" and scene.list_filter_cm_tb):
-                items.append({
-                    'name': mat.name,
-                    'material': mat.name,
-                    'block_type': block_type,
-                    'block_id': mat.get("ctr_block_id", 0),
-                    'is_nav_point': mat.get("ctr_is_navigation_point", False),
-                })
+        items = get_named_items(obj, scene)
 
     if display_type == 'CONSTANT_MATERIALS' and scene.list_active_group:
         if "constant_material_groups" in scene:
@@ -84,7 +71,7 @@ def _get_filtered_display_items(context, obj, scene):
                 search in it['block_type'].lower()):
                 filtered.append(it)
                 continue
-            if display_type == 'VERTEX_GROUPS' and it.get('material'):
+            if it.get('material'):
                 if search in it['material'].lower():
                     filtered.append(it)
                     continue
@@ -97,7 +84,7 @@ def _get_filtered_display_items(context, obj, scene):
         filtered = []
         for it in items:
             item_issues = issues_dict.get(it['name'], [])
-            real_issues = [i for i in item_issues if i not in ('quadblock', 'triblock')]
+            real_issues = get_real_issues(item_issues)
             issue_filter = scene.list_issue_filter
             if issue_filter == 'ALL':
                 filtered.append(it)
@@ -123,8 +110,8 @@ def _get_filtered_display_items(context, obj, scene):
             elif issue_filter == 'OUT_OF_RANGE':
                 if 'out_of_range' in item_issues:
                     filtered.append(it)
-            elif issue_filter == 'MULTIPLE_MATERIALS':
-                if 'multiple_materials' in item_issues:
+            elif issue_filter == 'TRIBLOCK_MATERIAL_LOSS':
+                if 'triblock_material_loss' in item_issues:
                     filtered.append(it)
             elif issue_filter == 'MISSING_UVS':
                 if 'missing_uvs' in item_issues:
@@ -271,6 +258,10 @@ class LIST_OT_ToggleMultiSelection(Operator):
                 finally:
                     if original_mode != 'EDIT_MESH':
                         bpy.ops.object.mode_set(mode=original_mode)
+            elif context.mode == 'EDIT_MESH':
+                if not select_named_faces(bmesh.from_edit_mesh(obj.data), [item_name], select_state) and select_state:
+                    self.report({'WARNING'}, f"No faces are named '{item_name}'. Run 'Navigate' to update the list.")
+                bmesh.update_edit_mesh(obj.data)
 
 
 class LIST_OT_ClearMultiSelection(Operator):
@@ -401,7 +392,9 @@ class LIST_OT_SelectMultiChecked(Operator):
 
         elif display_type == 'CONSTANT_MATERIALS':
             target_mats = []
+            cached_names = get_cached_names(obj)
             if self.select_all:
+                target_names = [item['name'] for item in get_named_items(obj, scene) if item['type'] == 'block_name']
                 for slot in obj.material_slots:
                     mat = slot.material
                     if mat and mat.get("ctr_block_type") is not None:
@@ -414,13 +407,14 @@ class LIST_OT_SelectMultiChecked(Operator):
                     self.report({'WARNING'}, "No items checked.")
                     return {'CANCELLED'}
                 multi = dict(obj["multi_selected_items"])
+                target_names = [name for name in multi if name in cached_names]
                 for name in multi.keys():
                     mat = bpy.data.materials.get(name)
                     if mat and mat.get("ctr_block_type") is not None:
                         target_mats.append(name)
 
-            if not target_mats:
-                self.report({'WARNING'}, "No materials to select.")
+            if not target_mats and not target_names:
+                self.report({'WARNING'}, "No blocks to select.")
                 return {'CANCELLED'}
 
             original_mode = context.mode
@@ -459,7 +453,10 @@ class LIST_OT_SelectMultiChecked(Operator):
 
                 obj.data.update()
                 bpy.ops.object.mode_set(mode='EDIT')
-                self.report({'INFO'}, f"Selected {len(target_mats)} materials ({face_count} faces)")
+                bm = bmesh.from_edit_mesh(obj.data)
+                face_count += select_named_faces(bm, target_names)
+                bmesh.update_edit_mesh(obj.data)
+                self.report({'INFO'}, f"Selected {len(target_mats) + len(target_names)} items ({face_count} faces)")
 
             finally:
                 if original_mode == 'OBJECT':
@@ -573,7 +570,7 @@ class LIST_OT_ShowVertexGroupIssues(Operator):
             return {'CANCELLED'}
 
         issues_dict = dict(obj["vertex_group_issues"])
-        issues = issues_dict.get(self.group_name, [])
+        issues = [issue for issue in issues_dict.get(self.group_name, []) if issue != 'multiple_materials']
 
         if not issues:
             self.report({'INFO'}, f"No issues for vertex group '{self.group_name}'.")
@@ -588,7 +585,8 @@ class LIST_OT_ShowVertexGroupIssues(Operator):
             'invalid_triblock_uvs': ("Invalid Triblock UV arrangement", 'ERROR'),
             'degenerated_uvs': ("Degenerated UVs (all UVs identical)", 'GROUP_UVS'),
             'out_of_range': ("Vertices outside range box (500 units)", 'BOUNDS'),
-            'multiple_materials': ("Multiple materials on block faces", 'MATERIAL'),
+            'triblock_material_loss': ("The editor will drop one face material: give the center face "
+                                       "the material of a neighbour with matching UVs", 'ERROR'),
             'missing_uvs': ("Missing UV map", 'UV'),
         }
 

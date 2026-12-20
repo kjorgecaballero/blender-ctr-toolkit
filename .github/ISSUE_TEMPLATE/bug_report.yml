@@ -53,7 +53,6 @@ body:
         - "Render"
         - "Range Box"
         - "Exporter"
-        - "Material Manager"
         - "Item List"
         - "Mesh menus"
         - "Updater"

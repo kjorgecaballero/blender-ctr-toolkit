@@ -47,8 +47,8 @@ class QB_TB_OT_ObjectQbTbSuffix(Operator):
                 match = "non_mesh" in issues
             elif option == 'OUT_OF_RANGE':
                 match = "out_of_range" in issues
-            elif option == 'MULTIPLE_MATERIALS':
-                match = "multiple_materials" in issues
+            elif option == 'TRIBLOCK_MATERIAL_LOSS':
+                match = "triblock_material_loss" in issues
             elif option == 'ALL_INVALID':
                 match = bool(issues)
 

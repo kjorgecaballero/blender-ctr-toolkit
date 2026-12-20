@@ -16,20 +16,25 @@ The **Navigator** module detects, selects and duplicates quadblocks and triblock
 
 ### Find Blocks (Navigate button)
 
-Detects all quadblocks and triblocks in the active mesh. Can start from:
+Finds the quadblocks and triblocks of the active mesh, starting from the **navigation points** you choose. The addon never guesses where a block starts.
 
-- **Navigation points** (constant materials marked as navigation points)
-- **Current selection** (all faces of a QB/TB, a quadblock centre vertex, or a triblock centre face)
+**First time, or to start from a specific block:** select a valid block (its 4 faces, a quadblock centre vertex, or a triblock centre face) and click Navigate. The block is saved as a navigation point and the piece of mesh connected to it is laid out from there, replacing what was there. Other pieces are not modified.
 
-After detection, the addon stores:
+**After editing:** click Navigate with nothing selected. Known blocks are kept, with the same number, and navigation continues from them into the new or edited faces.
 
-- Centre vertices/faces
-- Face to block maps
-- Groups (blocks that do not share vertices)
+**Loose pieces:** each piece that is not connected to the rest needs its own navigation point. Navigate tells how many are missing; **Invalid** selects their faces.
+
+**Choosing the points before navigating:** mark each one with **Navigation List -> Constants -> Assign**, then click Navigate with nothing selected.
+
+**Several navigation points in the same piece:** all of them are reserved before starting, so no navigation can run over the block you chose for another one. If their layouts don't match, some faces are left between them: unmark or move one of the points.
+
+Navigation points and blocks are stored on the mesh, not in materials or indices. They survive deleting, duplicating, separating, joining, mirroring, merging, undoing and saving. A repaired block recovers its number, name and navigation point if 3 of its 4 faces are still there. Numbers of deleted blocks are not used again.
+
+The points are shown in **Navigation List -> Constants**, where you can mark or unmark them. Naming a block does not make it a navigation point.
 
 ### Reset (Clear Cache)
 
-Deletes all addon data on the object: constant materials (restored from backup or fallback), QB/TB vertex groups, and the block detection cache.
+Deletes the selected addon data on the object: QB/TB vertex groups, the block detection cache, the **block marks** (layout and navigation points), and the **block names**. Marks and names are kept by default: without marks you have to select a block to navigate again, and blocks get new numbers.
 
 > This action cannot be undone.
 
@@ -54,18 +59,18 @@ Blocks are automatically grouped (1 to 8 or more) so that blocks in the same gro
 
 ## Duplication
 
-### Duplicate All Blocks by Group (Duplicate button)
+### Duplicate All Blocks (Duplicate button)
 
-Opens a file dialog to choose an export directory. Then:
+Opens a file dialog to choose an export directory. Then, for the active object (or several with **Multiple Objects**):
 
-1. Duplicates all quadblocks and triblocks by group inside the original mesh.
-2. Exports the duplicated blocks to an OBJ file (`duplicates.obj`) with associated textures.
-3. Imports the OBJ back, separates loose parts into individual objects.
-4. Renames objects based on constant material IDs.
-5. **Reassigns constant materials to their original base material** – each duplicated object that originally used a constant material (`Base_ID`) is converted to use the base material (`Base`) instead.
-6. Moves all result objects to a collection named `Processed_Blocks`.
+1. Detects the blocks on the current geometry. It continues from the known blocks, so after editing there is no need to press Navigate first.
+2. Creates one object per block in a collection named `Processed_Blocks`, replacing the previous result. Each face keeps its own material, UVs and vertex colours. The original mesh geometry is not modified.
+3. Names each block with its custom name (**Constants -> Assign**) or the ID of its constant material (`Base_ID`, replaced with `Base`). Other blocks are named `<object>_QB_<number>` / `<object>_TB_<number>`. The number does not change between exports, so the presets that the editor stores by quadblock name stay attached.
+4. Exports them to `duplicates/duplicates.obj` with their textures.
 
-> The process temporarily disables PS1 Render and vertex snap modifiers, handles material suffixes (`.001` -> `_001`), and avoids reference bugs.
+Faces that are not part of any block are not exported, and a warning tells how many there are.
+
+> The process temporarily disables PS1 Render and vertex snap modifiers, and renames material suffixes (`.001` -> `_001`).
 
 ---
 
@@ -92,9 +97,10 @@ You can customise these in Edit > Preferences > Keymap.
 
 | Issue                                                            | Solution                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **No blocks found**                                              | • **Using selection:** Ensure you have selected either: 4 faces forming a complete quadblock or triblock, **OR** a single vertex that is a quadblock centre, **OR** a single triangle face that is a triblock centre.<br>• **Using navigation points:** Verify each constant material is marked as "Is Navigation Point" in the Block List and applied to exactly 4 faces that form a valid block.<br>• Run **Find Blocks** again after correcting the selection or navigation points. |
-| **"No valid navigation points found"**                           | Open the **Constant Material Manager** → **Block List** → select a constant material → check **"Is Navigation Point"**. The material must be applied to exactly 4 faces that form a valid quadblock or triblock.                                                                                                                                                                                                                                                                       |
+| **No blocks found** | Select a valid block and navigate again: 4 faces forming a complete quadblock or triblock, **or** a single quadblock centre vertex, **or** a single triblock centre face. |
+| **"No navigation points"** | Select one valid block (4 faces or its centre) and navigate. |
+| **"Loose pieces without a navigation point"** | Click **Invalid** to find them, select a block on each piece and navigate. |
+| **"N faces are not part of any block"** | Click **Invalid** to select them. They need an even number of rows and columns of quads (or complete triblocks) to form blocks. |
 | **Blocks not detected from selection**                           | • **Quadblocks:** Select exactly 4 **quad faces** that meet at a single centre vertex.<br>• **Triblocks:** Select exactly 4 **triangle faces** arranged as a central triangle touching the other three.<br>• **Centre start:** Select a single vertex (quadblock) OR a single triangle face (triblock) that is a valid block centre.                                                                                                                                                   |
-| **"Constant material has no texture node" warning during Remap** | PS1 Render mode can block texture node creation. The addon **temporarily disables** PS1 Render, performs the remap, then re‑enables it. No action is needed from you.                                                                                                                                                                                                                                                                                                                  |
 | **Shortcuts not working**                                        | • Ensure you are in **Edit Mode**.<br>• Check for conflicts in **Edit > Preferences > Keymap**.<br>• Try resetting to factory keymap if conflicts persist.                                                                                                                                                                                                                                                                                                                             |
-| **"Face index out of range" error**                              | The block cache is outdated. Run **Reset (Clear Cache)** followed by **Find Blocks** again.                                                                                                                                                                                                                                                                                                                                                                                            |
+| **Selection or list tools pick the wrong faces** | Those tools use the last detection. Run **Navigate** again after editing the mesh. |

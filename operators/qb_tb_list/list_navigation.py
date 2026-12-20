@@ -4,7 +4,7 @@ Navigation Points Operators
 
 import bpy
 from bpy.types import Operator
-from bpy.props import StringProperty, EnumProperty, BoolProperty
+from bpy.props import StringProperty, EnumProperty
 
 
 class LIST_OT_ToggleNavigationPoint(Operator):
@@ -62,64 +62,7 @@ class LIST_OT_SetNavigationFilter(Operator):
         return {'FINISHED'}
 
 
-class LIST_OT_ToggleVisibleNavigationPoints(Operator):
-    bl_idname = "list.toggle_visible_navigation_points"
-    bl_label = "Toggle Navigation State"
-    bl_description = "Mark/unmark navigation points for all items shown in the current filtered list"
-    bl_options = {'REGISTER'}
-
-    mark_as_nav: BoolProperty(default=True)
-
-    @classmethod
-    def poll(cls, context):
-        obj = context.edit_object
-        return (obj is not None and
-                context.scene.list_display_type == 'CONSTANT_MATERIALS')
-
-    def execute(self, context):
-        obj = context.edit_object
-        scene = context.scene
-        from .list_multi_selection import _get_filtered_display_items
-        visible_items = _get_filtered_display_items(context, obj, scene)
-
-        if not visible_items:
-            self.report({'WARNING'}, "No items visible in the current filtered list")
-            return {'CANCELLED'}
-
-        changed = 0
-        for item in visible_items:
-            mat = bpy.data.materials.get(item['name'])
-            if mat and mat.get("ctr_block_type") is not None:
-                current = mat.get("ctr_is_navigation_point", False)
-                if current != self.mark_as_nav:
-                    mat["ctr_is_navigation_point"] = self.mark_as_nav
-                    changed += 1
-
-        action = "Marked" if self.mark_as_nav else "Unmarked"
-        self.report({'INFO'}, f"{action} {changed} navigation points in the visible list")
-        return {'FINISHED'}
-
-    def invoke(self, context, event):
-        obj = context.edit_object
-        scene = context.scene
-        from .list_multi_selection import _get_filtered_display_items
-        visible_items = _get_filtered_display_items(context, obj, scene)
-        if not visible_items:
-            self.report({'WARNING'}, "No visible items to toggle")
-            return {'CANCELLED'}
-
-        all_are_nav = True
-        for item in visible_items:
-            mat = bpy.data.materials.get(item['name'])
-            if not mat or not mat.get("ctr_is_navigation_point", False):
-                all_are_nav = False
-                break
-        self.mark_as_nav = not all_are_nav
-        return self.execute(context)
-
-
 classes = [
     LIST_OT_ToggleNavigationPoint,
     LIST_OT_SetNavigationFilter,
-    LIST_OT_ToggleVisibleNavigationPoints,
 ]

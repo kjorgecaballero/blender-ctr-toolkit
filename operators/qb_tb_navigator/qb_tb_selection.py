@@ -7,6 +7,8 @@ import bpy
 import bmesh
 from bpy_extras import view3d_utils
 
+from ...utils.qb_tb_navigator.block_cache import get_face_owners, has_block_cache
+
 
 class NAVIGATOR_OT_SelectQuadblocksOnly(bpy.types.Operator):
     """Select only quadblock centers from current detection"""
@@ -243,7 +245,7 @@ class NAVIGATOR_OT_CursorSelectBlock(bpy.types.Operator):
     def execute_cursor_mode(self, context, event):
         obj = context.edit_object
         
-        if "face_to_quadblock" not in obj or "face_to_triblock" not in obj:
+        if not has_block_cache(obj):
             self.report({'WARNING'}, "No block data found. Run 'Find All Blocks' first.")
             return {'CANCELLED'}
         
@@ -251,8 +253,7 @@ class NAVIGATOR_OT_CursorSelectBlock(bpy.types.Operator):
         bm.verts.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
         
-        face_to_quadblock = obj["face_to_quadblock"]
-        face_to_triblock = obj["face_to_triblock"]
+        face_to_quadblock, face_to_triblock = get_face_owners(obj)
         quadblock_faces_map = obj["quadblock_faces_map"]
         triblock_faces_map = obj["triblock_faces_map"]
         
@@ -279,12 +280,12 @@ class NAVIGATOR_OT_CursorSelectBlock(bpy.types.Operator):
         
         face_index = index
         
-        if str(face_index) in face_to_quadblock:
-            center_index = int(face_to_quadblock[str(face_index)])
+        if face_index in face_to_quadblock:
+            center_index = face_to_quadblock[face_index]
             quadblocks_to_select.add(center_index)
         
-        elif str(face_index) in face_to_triblock:
-            center_index = int(face_to_triblock[str(face_index)])
+        elif face_index in face_to_triblock:
+            center_index = face_to_triblock[face_index]
             triblocks_to_select.add(center_index)
         
         else:
@@ -322,7 +323,7 @@ class NAVIGATOR_OT_CursorSelectBlock(bpy.types.Operator):
     def execute_selection_mode(self, context, additive=False):
         obj = context.edit_object
         
-        if "face_to_quadblock" not in obj or "face_to_triblock" not in obj:
+        if not has_block_cache(obj):
             self.report({'WARNING'}, "No block data found. Run 'Find All Blocks' first.")
             return {'CANCELLED'}
         
@@ -330,8 +331,7 @@ class NAVIGATOR_OT_CursorSelectBlock(bpy.types.Operator):
         bm.verts.ensure_lookup_table()
         bm.faces.ensure_lookup_table()
         
-        face_to_quadblock = obj["face_to_quadblock"]
-        face_to_triblock = obj["face_to_triblock"]
+        face_to_quadblock, face_to_triblock = get_face_owners(obj)
         quadblock_faces_map = obj["quadblock_faces_map"]
         triblock_faces_map = obj["triblock_faces_map"]
         
@@ -347,12 +347,12 @@ class NAVIGATOR_OT_CursorSelectBlock(bpy.types.Operator):
         for face in selected_faces:
             face_index = face.index
             
-            if str(face_index) in face_to_quadblock:
-                center_index = int(face_to_quadblock[str(face_index)])
+            if face_index in face_to_quadblock:
+                center_index = face_to_quadblock[face_index]
                 quadblocks_to_select.add(center_index)
             
-            elif str(face_index) in face_to_triblock:
-                center_index = int(face_to_triblock[str(face_index)])
+            elif face_index in face_to_triblock:
+                center_index = face_to_triblock[face_index]
                 triblocks_to_select.add(center_index)
         
         if not additive:

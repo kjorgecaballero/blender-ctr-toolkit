@@ -114,12 +114,6 @@ class QB_TB_OT_ExportQuadTriBlocks(Operator, ExportHelper):
         default=False,
     )
 
-    export_multiple_materials: BoolProperty(
-        name="Multiple Materials",
-        description="Export objects with more than one material on the block",
-        default=False,
-    )
-
     export_missing_uvs: BoolProperty(
         name="Missing UVs",
         description="Export objects with no UV map",
@@ -165,7 +159,7 @@ class QB_TB_OT_ExportQuadTriBlocks(Operator, ExportHelper):
 
     export_multi_object: BoolProperty(
         name="Multi Object",
-        description="Process all selected objects together (joins them temporarily) when exporting duplicates",
+        description="Process every visible mesh object (or the selected ones) when exporting duplicates",
         default=False,
     )
 
@@ -207,7 +201,6 @@ class QB_TB_OT_ExportQuadTriBlocks(Operator, ExportHelper):
         box.prop(self, "export_invalid_triblock_uvs", text="Invalid Triblock UVs")
         box.prop(self, "export_degenerated_uvs", text="Degenerated UVs")
         box.prop(self, "export_missing_uvs", text="Missing UVs")
-        box.prop(self, "export_multiple_materials", text="Multiple Materials")
 
         # Duplicates
         box = layout.box()
@@ -255,7 +248,6 @@ class QB_TB_OT_ExportQuadTriBlocks(Operator, ExportHelper):
         self.export_duplicates = context.scene.export_duplicates
         self.export_processed_duplicates = context.scene.export_processed_duplicates
         self.export_details = context.scene.export_details
-        self.export_multiple_materials = context.scene.export_multiple_materials
         self.export_missing_uvs = context.scene.export_missing_uvs
         self.export_multi_object = context.scene.export_multi_object
         self.export_to_folder = context.scene.export_to_folder
@@ -290,7 +282,6 @@ class QB_TB_OT_ExportQuadTriBlocks(Operator, ExportHelper):
         context.scene.export_invalid_uvs = self.export_invalid_uvs
         context.scene.export_invalid_triblock_uvs = self.export_invalid_triblock_uvs
         context.scene.export_degenerated_uvs = self.export_degenerated_uvs
-        context.scene.export_multiple_materials = self.export_multiple_materials
         context.scene.export_missing_uvs = self.export_missing_uvs
         context.scene.path_mode = self.path_mode
         context.scene.export_details = self.export_details
@@ -323,7 +314,12 @@ class QB_TB_OT_ExportQuadTriBlocks(Operator, ExportHelper):
                 return {'CANCELLED'}
 
         elif self.export_duplicates and not self.export_processed_duplicates:
-            DuplicateExportHelper.export_duplicates_only(context, export_paths, report_func=self.report, multi_object=self.export_multi_object)
+            duplicates_dir, _ = DuplicateExportHelper.export_duplicates_only(
+                context, export_paths, report_func=self.report,
+                multi_object=self.export_multi_object, use_selection=self.use_selection
+            )
+            if duplicates_dir is None:
+                return {'CANCELLED'}
             self.report({'INFO'}, "Duplicates exported (no final OBJ saved).")
             return {'FINISHED'}
 

@@ -41,7 +41,7 @@ The **Help Utilities** module provides quick access to documentation, tutorials,
 
 ### Keymaps Button
 
-- Displays a popup listing the default keyboard shortcuts (Ctrl+Shift+E, Ctrl+L, Ctrl+Shift+D, Ctrl+Shift+S).
+- Displays a popup listing the default keyboard shortcuts (Ctrl+Shift+E, Ctrl+L, Ctrl+Shift+D, Ctrl+Shift+S, Ctrl+Shift+A).
 - Also tells you where to change them (Edit -> Preferences -> Keymap).
 
 ### Update Button

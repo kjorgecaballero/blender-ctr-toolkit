@@ -67,7 +67,12 @@ class QB_TB_OT_QuickExport(Operator):
                     return {'CANCELLED'}
 
             elif context.scene.export_duplicates and not context.scene.export_processed_duplicates:
-                DuplicateExportHelper.export_duplicates_only(context, export_paths, report_func=self.report)
+                duplicates_dir, _ = DuplicateExportHelper.export_duplicates_only(
+                    context, export_paths, report_func=self.report,
+                    multi_object=settings.multi_object, use_selection=settings.use_selection
+                )
+                if duplicates_dir is None:
+                    return {'CANCELLED'}
                 self.report({'INFO'}, "Duplicates exported (no final OBJ saved).")
                 return {'FINISHED'}
 

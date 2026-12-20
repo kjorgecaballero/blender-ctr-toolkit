@@ -17,6 +17,11 @@ from . import icons
 class CTRToolkitPreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
 
+    show_developer_tools: bpy.props.BoolProperty(
+        name="Developer Tools",
+        description="Show the tools to convert the constant materials of files made with older versions",
+        default=False,
+    )
     auto_check_update: bpy.props.BoolProperty(
         name="Auto-check for Update",
         description="If enabled, auto-check for updates using an interval",
@@ -51,6 +56,7 @@ class CTRToolkitPreferences(bpy.types.AddonPreferences):
 
     def draw(self, context):
         layout = self.layout
+        layout.prop(self, "show_developer_tools")
         addon_updater_ops.update_settings_ui(self, context, layout)
 
 
@@ -109,6 +115,17 @@ def register():
             )
             kmi4.active = True
 
+            # Navigation point with a random name
+            kmi5 = km2.keymap_items.new(
+                "list.add_navigation_point",
+                type='A',
+                value='PRESS',
+                ctrl=True,
+                shift=True,
+                alt=False
+            )
+            kmi5.active = True
+
         def delayed_update_check():
             if not addon_updater_ops.updater.invalid_updater:
                 addon_updater_ops.updater.check_for_update(now=False)
@@ -133,7 +150,8 @@ def unregister():
             km = wm.keyconfigs.addon.keymaps.get('Mesh')
             if km:
                 for kmi in km.keymap_items:
-                    if kmi.idname in {"navigator.cursor_select_block", "list.duplicate_selection", "list.toggle_block_seams"}:
+                    if kmi.idname in {"navigator.cursor_select_block", "list.duplicate_selection", "list.toggle_block_seams",
+                                      "list.add_navigation_point"}:
                         km.keymap_items.remove(kmi)
 
     from . import ui, operators, properties

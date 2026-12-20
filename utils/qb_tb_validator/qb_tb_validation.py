@@ -3,6 +3,22 @@ from math import isclose
 from collections import defaultdict
 from mathutils import Vector
 
+# Labels returned by analyze_faces_for_block that describe the block but are not problems.
+# 'multiple_materials' is only found in files validated with older versions.
+INFO_LABELS = frozenset({'quadblock', 'triblock', 'multiple_materials'})
+
+# UV tolerance used by the editor to join the center triangle with a neighbour
+EDITOR_UV_EPSILON = 1 / 256
+
+# The OBJ stores UVs with 6 decimals, so the editor never sees smaller errors
+OBJ_UV_DECIMALS = 6
+
+
+def get_real_issues(labels):
+    """Remove the informative labels, leaving only actual problems."""
+    return [label for label in labels if label not in INFO_LABELS]
+
+
 # Check if two vertices are the same within tolerance
 def vertices_are_same(v1, v2, tolerance=0.001):
     return (isclose(v1.x, v2.x, abs_tol=tolerance) and 
@@ -223,11 +239,67 @@ def are_faces_triblock_uvs_valid(obj, face_indices, tolerance=0.0001):
             central_uv = central_uvs.get(sv)
             if central_uv is None:
                 continue
-            if (abs(uv.x - central_uv.x) <= 1e-5 and abs(uv.y - central_uv.y) <= 1e-5):
+            if (abs(uv.x - central_uv.x) < EDITOR_UV_EPSILON and abs(uv.y - central_uv.y) < EDITOR_UV_EPSILON):
                 matches += 1
         if matches == 2:
             return True
     return False
+
+def has_multiple_materials(obj, face_indices=None):
+    """Check if the faces (all of them by default) use more than one material."""
+    polygons = obj.data.polygons
+    faces = polygons if face_indices is None else [polygons[i] for i in face_indices]
+    slots = obj.material_slots
+    materials = {slots[f.material_index].material if f.material_index < len(slots) else None for f in faces}
+    return len(materials) > 1
+
+
+def triblock_loses_material(obj, face_indices, fixed_order=True):
+    """
+    The editor stores a triblock as 3 faces: it joins the center triangle with a neighbour
+    whose UVs match, and the result takes the center material. If that neighbour has another
+    material, it is lost.
+
+    Args:
+        fixed_order: True to follow the current vertex order, where the editor takes the
+            first match. False if the order can still change (block extraction picks the
+            best one), so one good match is enough.
+    """
+    mesh = obj.data
+    if not mesh.uv_layers.active or not has_multiple_materials(obj, face_indices):
+        return False
+    uvs = mesh.uv_layers.active.data
+    faces = [mesh.polygons[i] for i in face_indices]
+
+    uses = defaultdict(int)
+    for face in faces:
+        for vertex in face.vertices:
+            uses[vertex] += 1
+    center = next((f for f in faces if all(uses[v] == 3 for v in f.vertices)), None)
+    if center is None:
+        return False
+
+    def corner_uvs(face):
+        return {v: uvs[loop].uv for v, loop in zip(face.vertices, face.loop_indices)}
+
+    def same_uv(a, b):
+        return abs(a.x - b.x) < EDITOR_UV_EPSILON and abs(a.y - b.y) < EDITOR_UV_EPSILON
+
+    center_uvs = corner_uvs(center)
+    keeps_material = []
+    for i in range(3):
+        edge = (center.vertices[i], center.vertices[(i + 1) % 3])
+        for face in faces:
+            if face == center or not set(edge).issubset(face.vertices):
+                continue
+            face_uvs = corner_uvs(face)
+            if all(same_uv(center_uvs[v], face_uvs[v]) for v in edge):
+                keeps_material.append(face.material_index == center.material_index)
+
+    if not keeps_material:
+        return False    # already reported as invalid_triblock_uvs
+    return not (keeps_material[0] if fixed_order else any(keeps_material))
+
 
 def get_triblock_uv_validation_details(obj, tolerance=0.0001):
     if obj.type != 'MESH':
@@ -266,8 +338,7 @@ def get_face_uv_issues(obj, face_indices):
         for loop_idx in face.loop_indices:
             if loop_idx >= len(uv_data):
                 continue
-            uv = uv_data[loop_idx].uv
-            if uv.x < 0 or uv.x > 1 or uv.y < 0 or uv.y > 1:
+            if any(not 0 <= round(value, OBJ_UV_DECIMALS) <= 1 for value in uv_data[loop_idx].uv):
                 issues.append("invalid_uvs")
                 break
         if "invalid_uvs" in issues:
@@ -382,32 +453,19 @@ def analyze_faces_for_triblock(obj, face_indices, tolerance=0.001):
             share_count.get(3, 0) == 3)
 
 # Main validation function for a set of faces belonging to a potential block
-def analyze_faces_for_block(obj, face_indices):
+def analyze_faces_for_block(obj, face_indices, fixed_order=False):
     """
     Analyze the given faces (belonging to a potential quadblock or triblock)
     and return a list of issues.
     Possible issues: 'quadblock', 'triblock', 'invalid_geometry',
                      'invalid_uvs', 'degenerated_uvs', 'invalid_triblock_uvs',
-                     'multiple_materials', 'missing_uvs'
+                     'missing_uvs', 'triblock_material_loss'
+    See INFO_LABELS for the ones that are not problems.
     """
     issues = []
     if not face_indices:
         issues.append("invalid_geometry")
         return issues
-
-    # Check material consistency
-    unique_materials = set()
-    for fi in face_indices:
-        face = obj.data.polygons[fi]
-        mat_idx = face.material_index
-        if 0 <= mat_idx < len(obj.material_slots):
-            mat = obj.material_slots[mat_idx].material
-            unique_materials.add(mat.name if mat else None)
-        else:
-            unique_materials.add(None)
-        if len(unique_materials) > 1:
-            issues.append("multiple_materials")
-            break
 
     # Check geometry type
     is_quad = analyze_faces_for_quadblock(obj, face_indices)
@@ -429,5 +487,7 @@ def analyze_faces_for_block(obj, face_indices):
     if is_tri:
         if not are_faces_triblock_uvs_valid(obj, face_indices):
             issues.append("invalid_triblock_uvs")
+        elif triblock_loses_material(obj, face_indices, fixed_order):
+            issues.append("triblock_material_loss")
 
     return issues

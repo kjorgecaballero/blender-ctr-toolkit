@@ -98,12 +98,6 @@ def register():
         default=False
     )
     
-    bpy.types.Scene.export_multiple_materials = bpy.props.BoolProperty(
-        name="Multiple Materials",
-        description="Export objects with more than one material on the block",
-        default=False
-    )
-    
     bpy.types.Scene.export_missing_uvs = bpy.props.BoolProperty(
         name="Missing UVs",
         description="Export objects with no UV map",
@@ -155,7 +149,7 @@ def register():
     
     bpy.types.Scene.export_multi_object = bpy.props.BoolProperty(
         name="Multi Object",
-        description="Process all selected objects together (joins them temporarily) when exporting duplicates",
+        description="Process every visible mesh object (or the selected ones) when exporting duplicates",
         default=False,
     )
 
@@ -175,7 +169,6 @@ def unregister():
     del bpy.types.Scene.export_invalid_uvs
     del bpy.types.Scene.export_invalid_triblock_uvs
     del bpy.types.Scene.export_degenerated_uvs
-    del bpy.types.Scene.export_multiple_materials
     del bpy.types.Scene.export_missing_uvs
     del bpy.types.Scene.path_mode
     del bpy.types.Scene.export_details

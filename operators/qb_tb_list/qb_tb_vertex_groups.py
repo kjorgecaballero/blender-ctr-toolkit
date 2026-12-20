@@ -14,6 +14,7 @@ from ...utils.qb_tb_validator.qb_tb_validation import (
     analyze_faces_for_block
 )
 from ...utils.range_box.range_utils import get_range_dimensions
+from ...utils.qb_tb_navigator.block_cache import get_face_owners, has_block_cache
 
 
 class LIST_OT_CreateBlockVertexGroups(bpy.types.Operator):
@@ -313,23 +314,22 @@ class LIST_OT_ClearBlockVertexGroups(bpy.types.Operator):
             selected_faces = [f for f in bm.faces if f.select]
             selected_verts = [v for v in bm.verts if v.select]
 
-            if not ("face_to_quadblock" in obj and "face_to_triblock" in obj and "quadblock_centers" in obj):
+            if not (has_block_cache(obj) and "quadblock_centers" in obj):
                 self.report({'WARNING'}, "No block data found. Run 'Find All Blocks' first.")
                 return {'CANCELLED'}
 
-            face_to_quadblock = obj["face_to_quadblock"]
-            face_to_triblock = obj["face_to_triblock"]
+            face_to_quadblock, face_to_triblock = get_face_owners(obj)
             quadblock_centers = obj["quadblock_centers"]
 
             blocks_to_remove = set()
 
             for face in selected_faces:
-                face_index = str(face.index)
+                face_index = face.index
                 if face_index in face_to_quadblock:
-                    block_id = int(face_to_quadblock[face_index])
+                    block_id = face_to_quadblock[face_index]
                     blocks_to_remove.add(('quadblock', block_id))
                 elif face_index in face_to_triblock:
-                    block_id = int(face_to_triblock[face_index])
+                    block_id = face_to_triblock[face_index]
                     blocks_to_remove.add(('triblock', block_id))
 
             for vert in selected_verts:

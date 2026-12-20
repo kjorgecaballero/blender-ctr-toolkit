@@ -199,27 +199,6 @@ def cleanup_temporarily_linked_objects(temporarily_linked, context):
                 print(f"Error unlinking {obj.name}: {e}")
 
 
-def should_use_wm_obj_import():
-    """Return True if wm.obj_import exists (Blender 3.3+), else False."""
-    return hasattr(bpy.ops.wm, 'obj_import')
-
-
-def execute_obj_import(filepath):
-    """
-    Execute OBJ import with version-specific operator.
-    
-    Args:
-        filepath: Path to the OBJ file to import.
-    
-    Returns:
-        Result of the import operation.
-    """
-    if should_use_wm_obj_import():
-        return bpy.ops.wm.obj_import(filepath=filepath)
-    else:
-        return bpy.ops.import_scene.obj(filepath=filepath)
-
-
 # VERSION HELPERS FOR RENDER MODULE 
 
 def is_blender_ge_3_5():
@@ -235,3 +214,9 @@ def is_blender_ge_4_0():
 def is_blender_ge_5_0():
     """Return True if Blender version is 5.0.0 or higher."""
     return bpy.app.version >= (5, 0, 0)
+
+
+def show_developer_tools(context):
+    """Addon preference that shows the tools for files from older versions."""
+    addon = context.preferences.addons.get(__package__.rpartition('.')[0])
+    return bool(addon and addon.preferences and addon.preferences.show_developer_tools)

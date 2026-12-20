@@ -15,7 +15,7 @@ def register():
             ('NGONS', "NGons", "Objects with NGons"),
             ('NON_MESH', "Non-Mesh", "Non-mesh objects"),
             ('OUT_OF_RANGE', "Out of Range", "Objects outside the range box"),
-            ('MULTIPLE_MATERIALS', "Multiple Materials", "Objects with more than one material"),
+            ('TRIBLOCK_MATERIAL_LOSS', "Triblock Material Loss", "Triblocks where the editor will drop the material of one face"),
             ('ALL_INVALID', "All Invalid", "All invalid objects"),
         ],
         default='ALL_INVALID'
@@ -32,7 +32,7 @@ def register():
             ('DEGENERATED_UVS', "Degenerated UVs", "Groups with all UVs identical"),
             ('MISSING_UVS', "Missing UVs", "Groups with no UV map"),
             ('OUT_OF_RANGE', "Out of Range", "Groups with vertices outside the range box"),
-            ('MULTIPLE_MATERIALS', "Multiple Materials", "Groups with more than one material on their faces"),
+            ('TRIBLOCK_MATERIAL_LOSS', "Triblock Material Loss", "Triblocks where the editor will drop the material of one face"),
             ('ALL_INVALID', "All Invalid", "All groups with any issue"),
         ],
         default='ALL_INVALID'

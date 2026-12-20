@@ -10,8 +10,9 @@ The CTR Toolkit provides several default keyboard shortcuts to speed up common t
 | -------------- | ----------------------------- | --------------------- | -------------------- |
 | `Ctrl+Shift+E` | Quick Export                  | QB/TB Export          | Any (Object or Edit) |
 | `Ctrl+L`       | Navigate block under cursor   | Navigator             | Edit Mode (Mesh)     |
-| `Ctrl+Shift+D` | Duplicate block with constant | Navigator / List      | Edit Mode (Mesh)     |
+| `Ctrl+Shift+D` | Duplicate block               | Navigator / List      | Edit Mode (Mesh)     |
 | `Ctrl+Shift+S` | Toggle block seams            | Navigator (Edge menu) | Edit Mode (Mesh)     |
+| `Ctrl+Shift+A` | Add navigation point          | List (Constants)      | Edit Mode (Mesh)     |
 
 ---
 
@@ -31,18 +32,23 @@ The CTR Toolkit provides several default keyboard shortcuts to speed up common t
 - Works with multiple blocks when using box, circle, or lasso selection.
 - Equivalent to clicking the **Navigate** button in the Navigator panel.
 
-### `Ctrl+Shift+D` – Duplicate Block with Constant
+### `Ctrl+Shift+D` – Duplicate Block
 
-- Select faces of a quadblock/triblock (or place cursor inside one).
-- Press `Ctrl+Shift+D` – creates a copy of the block as a separate object, preserving its constant material.
-- The new object is placed in the same location; move it manually afterward.
-- Equivalent to using the **Duplicate Selected** button in the Block List.
+- Select faces of one or more quadblocks/triblocks.
+- Press `Ctrl+Shift+D` – creates a copy in the same location and leaves it selected; move it afterward.
+- Copies of named blocks get a numeric suffix. No materials are created.
 
 ### `Ctrl+Shift+S` – Toggle Block Seams
 
 - In Edit Mode, open the **Edge** menu (or UV menu).
 - This shortcut marks/seams the edges that separate blocks.
 - Useful for UV unwrapping or checking block boundaries.
+
+### `Ctrl+Shift+A` – Add Navigation Point
+
+- Select a block: its 4 faces or its centre. It does not have to be navigated.
+- Press `Ctrl+Shift+A` – the block becomes a navigation point. If it has no name it gets a random one (`block_x7k2`).
+- Works with several navigated blocks at once.
 
 ---
 
@@ -70,7 +76,7 @@ You can change or add new shortcuts:
 | ----------------------------- | ------------------------------- |
 | Quick Export                  | `qb_tb.quick_export`            |
 | Navigate block under cursor   | `navigator.cursor_select_block` |
-| Duplicate block with constant | `list.duplicate_selection`      |
+| Duplicate block               | `list.duplicate_selection`      |
 | Toggle block seams            | `list.toggle_block_seams`       |
 
 You can also assign shortcuts to other operators like `psx.toggle_ctr_render` (Render ON/OFF) or `ctr.add_range_box`.
@@ -84,6 +90,7 @@ None of the CTR Toolkit shortcuts conflict with Blender's native shortcuts:
 - `Ctrl+Shift+E` – not used by Blender.
 - `Ctrl+L` – default is "Select Linked" (works only in Edit Mode). CTR Toolkit uses the same key but overrides it when a block is detected. Pressing `Ctrl+L` on a non block face still runs Blender's "Select Linked".
 - `Ctrl+Shift+D` – not used by Blender.
+- `Ctrl+Shift+A` – not used by Blender in Edit Mode (in Object Mode it is "Make Instances Real", which still works).
 - `Ctrl+Shift+S` – default is "Save As". In Edit Mode, this shortcut is overridden for the Edge menu only. Outside Edit Mode, it still saves the file.
 
 ---
