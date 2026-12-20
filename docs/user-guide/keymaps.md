@@ -10,7 +10,7 @@ The CTR Toolkit provides several default keyboard shortcuts to speed up common t
 | -------------- | ----------------------------- | --------------------- | -------------------- |
 | `Ctrl+Shift+E` | Quick Export                  | QB/TB Export          | Any (Object or Edit) |
 | `Ctrl+L`       | Navigate block under cursor   | Navigator             | Edit Mode (Mesh)     |
-| `Ctrl+Shift+D` | Duplicate block with constant | Navigator / List      | Edit Mode (Mesh)     |
+| `Ctrl+Shift+D` | Duplicate block               | Navigator / List      | Edit Mode (Mesh)     |
 | `Ctrl+Shift+S` | Toggle block seams            | Navigator (Edge menu) | Edit Mode (Mesh)     |
 
 ---
@@ -31,12 +31,11 @@ The CTR Toolkit provides several default keyboard shortcuts to speed up common t
 - Works with multiple blocks when using box, circle, or lasso selection.
 - Equivalent to clicking the **Navigate** button in the Navigator panel.
 
-### `Ctrl+Shift+D` – Duplicate Block with Constant
+### `Ctrl+Shift+D` – Duplicate Block
 
-- Select faces of a quadblock/triblock (or place cursor inside one).
-- Press `Ctrl+Shift+D` – creates a copy of the block as a separate object, preserving its constant material.
-- The new object is placed in the same location; move it manually afterward.
-- Equivalent to using the **Duplicate Selected** button in the Block List.
+- Select faces of one or more quadblocks/triblocks.
+- Press `Ctrl+Shift+D` – creates a copy in the same location and leaves it selected; move it afterward.
+- Copies of named blocks get a numeric suffix. No materials are created.
 
 ### `Ctrl+Shift+S` – Toggle Block Seams
 
@@ -70,7 +69,7 @@ You can change or add new shortcuts:
 | ----------------------------- | ------------------------------- |
 | Quick Export                  | `qb_tb.quick_export`            |
 | Navigate block under cursor   | `navigator.cursor_select_block` |
-| Duplicate block with constant | `list.duplicate_selection`      |
+| Duplicate block               | `list.duplicate_selection`      |
 | Toggle block seams            | `list.toggle_block_seams`       |
 
 You can also assign shortcuts to other operators like `psx.toggle_ctr_render` (Render ON/OFF) or `ctr.add_range_box`.

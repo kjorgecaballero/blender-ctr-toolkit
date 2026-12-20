@@ -10,11 +10,10 @@
 ## Features
 
 - **Navigator** – Detect quadblocks and triblocks, select by group, duplicate entire sets.
-- **Item List** – Interactive checklist, assign constant materials, navigation points, groups.
+- **Item List** – Interactive checklist, custom block names, groups, vertex groups.
 - **Validator** – Find invalid geometry, UV issues, out‑of‑range objects.
 - **Render** – PS1 blend modes (additive, subtractive, half‑transparent, additive translucent), backface culling, vertex snap (Blender 4.0+), low‑resolution compositing.
 - **Export** – Export to OBJ with texture copying and mass duplication. Filters out QB/TB with **issues**.
-- **Material Manager** – Manage constant materials and navigation points: remap textures, rename materials, select faces by material family.
 - **Range Box** – Visual 1000‑unit boundary reference.
 
 ---
@@ -36,7 +35,7 @@ See [Installation Guide](docs/installation.md) for details.
 - **Vertex Snap Modifier** (`VX_WorldSnap`) – Requires **Blender 4.0 or newer**.
 - **Advanced Overrides (PS1 FX section)** – Only visible in Blender 3.5+ (for resolution) and 4.0+ (for vertex snap). In Blender 3.3‑3.4, these options are hidden.
 - **OBJ Export** – The addon automatically uses `wm.obj_export` (Blender 3.3+) or falls back to `export_scene.obj` for older versions (handled by `compat.py`).
-- All other core features (Navigator, Item List, Validator, Material Manager, Export filters) work on **Blender 3.3 and above**.
+- All other core features (Navigator, Item List, Validator, Export filters) work on **Blender 3.3 and above**.
 
 ---
 

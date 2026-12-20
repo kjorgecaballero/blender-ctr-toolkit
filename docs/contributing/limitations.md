@@ -6,18 +6,23 @@ This document outlines known technical limitations of the CTR Toolkit, particula
 
 - **Edit Mode required** – Detection, selection, and duplication of blocks only work when the mesh is in **Edit Mode**.
 - **No Ngons** – Faces with more than 4 vertices are ignored by block detection and flagged as `invalid_geometry` by the Validator.
-- **Constant materials are per‑object** – The `constant_materials` dictionary is stored on each object individually. Sharing constants across objects is not supported.
+- **Constant materials** are only supported for files from previous versions. They are read, but no longer created.
 
 ## Navigator Module
 
 - Quadblock detection expects exactly **4 quad faces** around a single central vertex.
+- The editor also accepts incomplete quadblocks (1 to 3 faces, or quads mixed with triangles). The addon does not detect those yet.
 - Triblock detection expects exactly **4 triangular faces** (one central triangle + three adjacent triangles) with correct edge sharing.
-- Duplication (Duplicate All Blocks) moves the source mesh to the **root collection** temporarily to avoid a Blender bug. This is normal behaviour.
+- Block marks are stored in mesh attributes: `ctr_block_id` (face, integer), `ctr_block_origin` (face, integer, 1 = navigation point), `ctr_block_center` (face corner, integer) and `ctr_block_name` (face, text). Deleting them loses the stored layout or names. The next free number is in the mesh property `ctr_next_block_id`.
+- `ctr_block_name` must be read and written with **bmesh**: up to Blender 4.0, `mesh.attributes` ignores the text length and returns deleted names.
+- Operations that rebuild the mesh (remesh, some booleans) can lose the marks and names.
+- Blender 5.0 prints "Code marked as unreachable has been executed" in the console when joining objects that have names. The names are kept.
+- The selection, list and vertex group tools use the result of the last Navigate or export. Navigate again after editing. The export itself always detects the blocks again.
 
 ## Item List Module
 
 - Vertex groups are **static** – they are not automatically updated when the mesh changes. You must re‑run `Generate` after editing.
-- Constant material groups are stored **per scene**, not per object. Groups do not survive copying objects to another scene.
+- Block groups are stored **per scene**, not per object. Groups do not survive copying objects to another scene.
 
 ## Validator Module
 

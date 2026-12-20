@@ -1,7 +1,7 @@
 # Item List Module – User Guide
 
 The **Item List** module displays all detected quadblocks and triblocks in a sortable, filterable list.  
-It allows you to select, group, duplicate, and manage constant materials and vertex groups for each block.
+It allows you to select, group, duplicate, name blocks, and manage their vertex groups.
 
 ---
 
@@ -22,7 +22,7 @@ The panel can show blocks in two different ways. Switch between them using the t
 | Mode              | Description                                                                                                                                      |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Vertex Groups** | Displays each block as a vertex group (`QB_` for quadblocks, `TB_` for triblocks). Use this mode to generate, clear, and validate vertex groups. |
-| **Constant Mat**  | Displays each block as a constant material (material name with `_ID` suffix). Use this mode to assign, clear, and manage navigation points.      |
+| **Constants**     | Displays the named blocks and the navigation points. Use this mode to name, mark, and group blocks.                                              |
 
 ---
 
@@ -69,55 +69,62 @@ The panel can show blocks in two different ways. Switch between them using the t
 
 ---
 
-## Constant Materials Mode
+## Constants Mode
 
-### Prerequisites
+A block name is the name of the quadblock in Crash Team Editor. Blocks without a custom name are exported as `<object>_QB_<number>` / `<object>_TB_<number>`.
 
-- Blocks must be detected (`Navigate` button in Navigator panel).
-- A base material must already be assigned to each block (normal material, not constant).
+The name is stored in the faces of the block, not in a material. It survives edits, works with any number of materials per block and does not create duplicated materials.
 
 ### Main Controls
 
-| Button                | Action                                                                                                                                                                                                                                                                              |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Assign**            | Opens a dialog to assign a constant material to the **selected block** (one block at a time). The base material name is fixed; you only edit the **ID** part. The final material name becomes `Base_IDid`. IDs must be unique across all constant materials on the object.          |
-| **Clear**             | Opens a dialog to clear constant materials. Options: **Clear All**, **Clear Invalid Only** (only broken navigation points), or clear only the selected block. If the original base material is missing, you can enable **Duplicate if missing** to create a fallback base material. |
-| **Groups** (dropdown) | Manages **constant material groups** (see below).                                                                                                                                                                                                                                   |
-| **Check**             | Adds the currently selected blocks (by faces/vertices) to the multi‑selection checklist.                                                                                                                                                                                            |
+| Button                  | Action                                                                                                                                                     |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Assign**              | Sets the selected block, navigated or not (if it is new, select its 4 faces or its centre): an optional **Name** and whether it is a **Navigation Point**. With several blocks selected, the name is numbered (`turbo_1`, `turbo_2`...) or kept if you leave it empty. With one block, an empty name goes back to the automatic one. |
+| **Pencil** (list item)  | Renames that block.                                                                                                                                        |
+| **Nav icon** (list item) | Marks or unmarks the block as navigation point. The layout does not change. |
+| **Groups** (dropdown)   | Manages groups of named blocks (see below).                                                                                                                |
+| **Check**               | Adds the selected blocks to the checklist.                                                                                                                 |
+| **Clear**               | Removes the name and the navigation point of the checked and selected blocks, or of all of them. The current layout does not change.|
 
-### Filters and Sorting (Constant Materials)
+Spaces are replaced with `_`, since the editor cuts names at the first space. A name can't be repeated, match an object of the file, or end like an automatic name (`_QB_4`).
 
-- **QB / TB icons** – Toggle display of quadblock / triblock constant materials.
-- **Check All / Uncheck All** – Same as vertex groups mode.
-- **Sort by type / alphabetically** – Same as vertex groups mode.
-- **Material filter** – Dropdown to show only a specific constant material name.
-- **Navigation filter** – Three‑state filter: `All` / `Navigation Points` / `Constant Materials (non‑nav)`.
-- **Search box** – Filters constant material names, original material names, IDs, or block types.
+A navigation point without name is listed by its number (`QB #12`). Names and navigation points are independent: naming a block of the main mesh does not affect navigation.
 
-### Navigation Points
+### What happens to the name when editing
 
-- Each constant material can be marked as a **navigation point**.
-- In the list, a special icon (nav point or constant material) toggles the navigation status.
-- Navigation points are used by the **Navigator** panel as starting points for block detection.
-- The **Navigation filter** dropdown also contains a **Toggle Navigation State** button that marks/unmarks **all currently visible items** as navigation points at once.
+- **Delete a face and fill it again:** the block recovers its name and number.
+- **Duplicate with Blender (`Shift+D`):** the original keeps the name, the copy has none.
+- **Subdivide:** only one of the new blocks keeps the name.
+- **Join objects:** each block keeps its name. If both objects had the same name, only one keeps it.
+- **Mirror and other modifiers:** the copies are exported as `<name>_001`.
 
-### Group Management (Constant Materials)
+Navigate and the export tell you when a copy is left without name or a name is lost.
 
-- You can organise constant materials into named **groups**.
-- **Groups dropdown** (labelled with the current active group name) opens the **Manage Groups** dialog.
-- In the dialog:
-  - Select an existing group from the dropdown.
-  - **New Group** – creates a new empty group.
-  - **Delete Group** – removes the selected group (does not delete materials).
-  - **Add Checked Items** – adds all currently checked list items to the selected group.
-  - **Remove Checked Items** – removes checked items from the group.
-- When a group is active (selected from the dropdown), the list **only shows materials belonging to that group**.
+### Filters and Sorting
 
-### Duplicate Block with Constant
+- **QB / TB icons** – Toggle display of quadblocks / triblocks.
+- **Check All / Uncheck All**, **Sort by type / alphabetically** – Same as vertex groups mode.
+- **Material filter** – Shows only the blocks with that material (the first one if it has several).
+- **Navigation filter** – All, only navigation points, or only named blocks that are not navigation points.
+- **Search box** – Filters names, materials, numbers, or block types.
 
-- Use the **Duplicate Constant** operator (available from the **Mesh** menu or `Ctrl+Shift+D`) to duplicate selected blocks while preserving constant materials.
-- The duplicated block receives a **new unique constant name** (numeric suffix, e.g., `Grass_ID1` → `Grass_ID2`), and its material is set to a **copy of the base material**.
-- The operator automatically runs `Find Blocks` on the duplicated geometry so that the new block is detected and added to the list.
+### Groups
+
+- **Groups dropdown** (labelled with the current active group name) opens the **Manage Groups** dialog, where you can create or delete groups and add or remove the checked items.
+- When a group is active, the list **only shows the blocks of that group**.
+
+### Duplicate Block
+
+**Duplicate Block** (**Mesh** menu or `Ctrl+Shift+D`) copies the selected blocks in place and leaves the copy selected, ready to move. Copies of named blocks get a suffix (`start` -> `start_001`). Each copied piece keeps its navigation points, or gets one if it had none, and the rest of the mesh is not navigated again.
+
+### Constant materials from development versions
+
+Old test files stored the name in a duplicated material (`grass_IDstart`). They still work: the block is exported as `start` with the material `grass`.
+
+With **Edit -> Preferences -> Add-ons -> Blender CTR Toolkit -> Developer Tools** enabled, objects with constant materials show a **Developer Tools: Constant Materials** box with two buttons (and **Reset** shows the option to clear them):
+
+- **Convert** turns them into block names, gives the faces the base material back and deletes the duplicated materials that nothing else uses. The exported names don't change.
+- **Discard** removes the constants **and their names**.
 
 ---
 
@@ -126,12 +133,10 @@ The panel can show blocks in two different ways. Switch between them using the t
 | Issue                                                  | Solution                                                                                                                                                                                                                                    |
 | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **No items appear in the list**                        | • Make sure you have run **Navigate** in the Navigator panel.<br>• For Vertex Groups mode, click **Generate** after detection.<br>• Check that the QB/TB filter icons are enabled.<br>• Clear any active material, group, or search filter. |
-| **“No blocks found” when assigning constant material** | • Select exactly **one** quadblock or triblock (its 4 faces or its centre vertex/face).<br>• Ensure the block already has a **normal material** assigned.                                                                                   |
-| **ID already used error**                              | Every constant material on the same object must have a unique ID. Choose a different ID value.                                                                                                                                              |
-| **Constant material name already exists**              | The full name (`Base_IDvalue`) is already used by another material (could be a normal material or a different constant). Rename or delete the conflicting material.                                                                         |
-| **Navigation point not recognised by Find Blocks**     | • The constant material must be applied to **exactly 4 faces** that form a valid quadblock or triblock.<br>• Re‑run **Find Blocks** after marking the navigation point.                                                                     |
+| **Assign asks to select a block**                    | Any face or the centre is enough if the block was navigated. If it is new, select its 4 faces, the centre vertex (quadblock) or the centre face (triblock). |
+| **A name is not accepted**                             | It is used by another block or by an object of the file, or it looks like an automatic name. |
+| **The list shows a block that no longer exists**       | The list shows the last detection. Run **Navigate** to update it. |
 | **Group management dialog does not show my groups**    | Groups are saved per **scene** (not per object). If you switch scenes, groups are not transferred.                                                                                                                                          |
-| **“Duplicate if missing” does not work**               | The fallback mechanism requires the constant material to contain an `_ID` suffix. It strips the suffix to create the base material name.                                                                                                    |
 
 ---
 
@@ -139,7 +144,7 @@ The panel can show blocks in two different ways. Switch between them using the t
 
 | Shortcut       | Action                                                                    |
 | -------------- | ------------------------------------------------------------------------- |
-| `Ctrl+Shift+D` | Duplicate the selected block(s) with constant material.                   |
+| `Ctrl+Shift+D` | Duplicate the selected block(s).                                          |
 | `Ctrl+Shift+S` | Toggle block seams (marks/unmarks external edges of all detected blocks). |
 
 These shortcuts are active in **Edit Mode** when a mesh with block data is selected.

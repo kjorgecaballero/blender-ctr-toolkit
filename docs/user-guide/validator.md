@@ -1,6 +1,6 @@
 # Validator Module – User Guide
 
-The **Validator** module checks meshes (whole objects or vertex groups) for issues such as invalid geometry, UV problems, multiple materials, and out of range position. It can also add suffixes to object names and remove problematic objects or faces.
+The **Validator** module checks meshes (whole objects or vertex groups) for issues such as invalid geometry, UV problems, triblock materials the editor would drop, and out of range position. It can also add suffixes to object names and remove problematic objects or faces.
 
 ---
 
@@ -47,7 +47,7 @@ The **Validator** module checks meshes (whole objects or vertex groups) for issu
 | NGons                | Objects with faces that have more than 4 vertices.                                                      |
 | Non Mesh             | Non mesh objects (empties, cameras, etc.).                                                              |
 | Out of Range         | Objects whose bounding box extends outside the **fixed** 1000‑unit box (from -500 to 500 on each axis). |
-| Multiple Materials   | Objects using more than one material on their faces.                                                    |
+| Triblock Material Loss | Triblocks where the editor will drop the material of one face: the centre face must share its material with a neighbour whose UVs match. |
 | All Invalid          | Any object with at least one issue.                                                                     |
 
 ### For Vertex Groups Scope
@@ -61,7 +61,7 @@ The **Validator** module checks meshes (whole objects or vertex groups) for issu
 | Invalid Triblock UVs | Triblock groups with incorrect UV arrangement.                                              |
 | Degenerated UVs      | Groups where all UVs are identical.                                                         |
 | Out of Range         | Groups whose faces lie outside the **fixed** 1000‑unit box (from -500 to 500 on each axis). |
-| Multiple Materials   | Groups whose faces use more than one material.                                              |
+| Triblock Material Loss | Triblocks where the editor will drop the material of one face: the centre face must share its material with a neighbour whose UVs match. |
 | All Invalid          | Any group with at least one issue.                                                          |
 
 ---
