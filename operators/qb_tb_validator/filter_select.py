@@ -45,8 +45,8 @@ class QB_TB_OT_FilterSelectObjects(Operator):
                 select_this = "ngon" in issues
             elif option == 'OUT_OF_RANGE':
                 select_this = "out_of_range" in issues
-            elif option == 'MULTIPLE_MATERIALS':
-                select_this = "multiple_materials" in issues
+            elif option == 'TRIBLOCK_MATERIAL_LOSS':
+                select_this = "triblock_material_loss" in issues
 
             if select_this:
                 try:

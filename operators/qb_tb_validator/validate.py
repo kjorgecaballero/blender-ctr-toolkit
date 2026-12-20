@@ -32,11 +32,6 @@ class QB_TB_OT_Validate(Operator):
         description="For objects: remove objects outside range box. For groups: remove faces of groups whose vertices lie outside the range box",
         default=False
     )
-    remove_multiple_materials: BoolProperty(
-        name="Remove Multiple Materials",
-        description="For objects: remove objects with more than one material. For groups: remove faces of groups with multiple materials",
-        default=False
-    )
     remove_missing_uvs: BoolProperty(
         name="Remove Missing UVs",
         description="For objects: remove objects with no UV map. For groups: remove faces of groups with missing UVs",
@@ -55,7 +50,6 @@ class QB_TB_OT_Validate(Operator):
         col.prop(self, "remove_invalid_uvs")
         col.prop(self, "remove_degenerated_uvs")
         col.prop(self, "remove_out_of_range")
-        col.prop(self, "remove_multiple_materials")
         col.prop(self, "remove_missing_uvs")
 
     def execute(self, context):
@@ -74,14 +68,12 @@ class QB_TB_OT_Validate(Operator):
         uvs_invalid_count = 0
         degenerated_uvs_count = 0
         out_of_range_count = 0
-        multiple_materials_count = 0
         missing_uvs_count = 0
 
         invalid_geometry_objects = []
         invalid_uvs_objects = []
         degenerated_uvs_objects = []
         out_of_range_objects = []
-        multiple_materials_objects = []
         missing_uvs_objects = []
         all_invalid_objects = set()
 
@@ -130,11 +122,6 @@ class QB_TB_OT_Validate(Operator):
                 out_of_range_objects.append(obj)
                 all_invalid_objects.add(obj)
 
-            if "multiple_materials" in issues:
-                multiple_materials_count += 1
-                multiple_materials_objects.append(obj)
-                all_invalid_objects.add(obj)
-
             if "missing_uvs" in issues:
                 missing_uvs_count += 1
                 missing_uvs_objects.append(obj)
@@ -150,8 +137,6 @@ class QB_TB_OT_Validate(Operator):
             objects_to_remove.update(obj for obj in degenerated_uvs_objects if obj and obj.name in bpy.data.objects)
         if self.remove_out_of_range:
             objects_to_remove.update(obj for obj in out_of_range_objects if obj and obj.name in bpy.data.objects)
-        if self.remove_multiple_materials:
-            objects_to_remove.update(obj for obj in multiple_materials_objects if obj and obj.name in bpy.data.objects)
         if self.remove_missing_uvs:
             objects_to_remove.update(obj for obj in missing_uvs_objects if obj and obj.name in bpy.data.objects)
 
@@ -160,7 +145,6 @@ class QB_TB_OT_Validate(Operator):
         removed_uvs = 0
         removed_degenerated = 0
         removed_out_of_range = 0
-        removed_multiple_materials = 0
         removed_missing = 0
 
         for obj in objects_to_remove:
@@ -175,8 +159,6 @@ class QB_TB_OT_Validate(Operator):
                         removed_degenerated += 1
                     if "out_of_range" in issues:
                         removed_out_of_range += 1
-                    if "multiple_materials" in issues:
-                        removed_multiple_materials += 1
                     if "missing_uvs" in issues:
                         removed_missing += 1
 
@@ -200,8 +182,6 @@ class QB_TB_OT_Validate(Operator):
                 message_parts.append(f"- {removed_degenerated} degenerated UVs")
             if removed_out_of_range > 0:
                 message_parts.append(f"- {removed_out_of_range} out of range")
-            if removed_multiple_materials > 0:
-                message_parts.append(f"- {removed_multiple_materials} multiple materials")
             if removed_missing > 0:
                 message_parts.append(f"- {removed_missing} missing UVs")
         else:
@@ -213,7 +193,6 @@ class QB_TB_OT_Validate(Operator):
             message_parts.append(f"- {uvs_invalid_count} invalid UVs")
             message_parts.append(f"- {degenerated_uvs_count} degenerated UVs")
             message_parts.append(f"- {out_of_range_count} out of range")
-            message_parts.append(f"- {multiple_materials_count} multiple materials")
             message_parts.append(f"- {missing_uvs_count} missing UVs")
 
         self.report({'INFO'}, " ".join(message_parts))
@@ -296,11 +275,6 @@ class QB_TB_OT_Validate(Operator):
             )
         if self.remove_out_of_range:
             groups_to_remove_faces.update(out_of_range_groups)
-        if self.remove_multiple_materials:
-            groups_to_remove_faces.update(
-                vg_name_to_index[name] for name, iss in issues_dict.items()
-                if 'multiple_materials' in iss and name in vg_name_to_index
-            )
         if self.remove_missing_uvs:
             groups_to_remove_faces.update(
                 vg_name_to_index[name] for name, iss in issues_dict.items()

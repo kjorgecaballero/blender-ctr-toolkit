@@ -1,5 +1,6 @@
 import bpy
 from bpy.types import Operator
+from ...utils.qb_tb_validator.qb_tb_validation import get_real_issues
 
 
 class QB_TB_OT_SelectVertexGroupsByType(Operator):
@@ -57,11 +58,10 @@ class QB_TB_OT_SelectVertexGroupsByType(Operator):
                 match = 'missing_uvs' in issues
             elif option == 'OUT_OF_RANGE':
                 match = 'out_of_range' in issues
-            elif option == 'MULTIPLE_MATERIALS':
-                match = 'multiple_materials' in issues
+            elif option == 'TRIBLOCK_MATERIAL_LOSS':
+                match = 'triblock_material_loss' in issues
             elif option == 'ALL_INVALID':
-                other_issues = [iss for iss in issues if iss not in ('quadblock', 'triblock')]
-                match = bool(other_issues)
+                match = bool(get_real_issues(issues))
             else:
                 match = False
 
