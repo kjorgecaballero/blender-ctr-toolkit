@@ -32,7 +32,7 @@ def register():
         name="Display Type",
         items=[
             ('VERTEX_GROUPS', 'Vertex Groups', 'Show block vertex groups (QB/TB)'),
-            ('CONSTANT_MATERIALS', 'Constant Mat', 'Show constant materials'),
+            ('CONSTANT_MATERIALS', 'Constants', 'Show the named blocks and the navigation points'),
         ],
         default='VERTEX_GROUPS'
     )
@@ -66,9 +66,9 @@ def register():
     bpy.types.Scene.list_navigation_filter = EnumProperty(
         name="Navigation Filter",
         items=[
-            ('ALL', 'All', 'Show all constant materials'),
-            ('NAVIGATION_POINTS', 'Navigation Points', 'Show only materials marked as navigation points'),
-            ('NON_NAVIGATION', 'Constant Materials', 'Show only materials NOT marked as navigation points'),
+            ('ALL', 'All', 'Show named blocks and navigation points'),
+            ('NAVIGATION_POINTS', 'Navigation Points', 'Show only navigation points'),
+            ('NON_NAVIGATION', 'Only Named', 'Show only named blocks that are NOT navigation points'),
         ],
         default='ALL'
     )
@@ -79,7 +79,7 @@ def register():
     )
     
     bpy.types.Scene.list_material_filter_cm = StringProperty(
-        name="Material Filter (Constant Materials)",
+        name="Material Filter (Constants)",
         default=""
     )
     
@@ -95,7 +95,7 @@ def register():
             ('DEGENERATED_UVS', 'Degenerated UVs', 'Show blocks with all UVs identical'),
             ('MISSING_UVS', 'Missing UVs', 'Show blocks with no UV map'),
             ('OUT_OF_RANGE', 'Out of Range', 'Show blocks with vertices outside the range box'),
-            ('MULTIPLE_MATERIALS', 'Multiple Materials', 'Show blocks with more than one material'),
+            ('TRIBLOCK_MATERIAL_LOSS', 'Triblock Material Loss', 'Show triblocks where the editor will drop the material of one face'),
         ],
         default='ALL'
     )

@@ -12,10 +12,10 @@ def _icon(name, fallback):
 def menu_duplicate_block(self, context):
     if context.mode == 'EDIT_MESH' and context.edit_object:
         obj = context.edit_object
-        if "face_to_quadblock" in obj or "face_to_triblock" in obj:
+        if "quadblock_faces_map" in obj or "triblock_faces_map" in obj:
             self.layout.operator(
                 "list.duplicate_selection",
-                text="Duplicate Constant",
+                text="Duplicate Block",
                 **_icon("duplicate_constant_icon", 'DUPLICATE')
             )
 

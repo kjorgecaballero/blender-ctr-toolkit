@@ -5,6 +5,8 @@ Utility functions used by the block list UI
 
 import bpy
 
+from ...utils.qb_tb_navigator.block_names import get_cached_names
+
 
 def get_material_image_icon(material_name):
     """Get the actual image icon from a material's texture if it exists (Blender 3.3+ compatible)."""
@@ -76,3 +78,34 @@ def get_list_sort_key(item, scene):
 
     # Sort by type, name, then ID
     return (type_order, item['name'].lower(), item['block_id'])
+
+
+def has_constant_materials(obj):
+    return any(slot.material and slot.material.get("ctr_block_type") is not None for slot in obj.material_slots)
+
+
+def get_named_items(obj, scene):
+    """Items of the Constants list: named blocks, navigation points, and old constant materials."""
+    items = []
+    for name, info in get_cached_names(obj).items():
+        items.append({
+            'type': 'block_name',
+            'name': name,
+            'block_type': info["type"],
+            'block_id': info["id"],
+            'material': info["material"],
+            'is_nav_point': info["origin"],
+        })
+    for slot in obj.material_slots:
+        mat = slot.material
+        if mat and mat.get("ctr_block_type") is not None:
+            items.append({
+                'type': 'constant_material',
+                'name': mat.name,
+                'block_type': mat["ctr_block_type"],
+                'block_id': mat.get("ctr_block_id", 0),
+                'material': mat.get("ctr_original_material", ""),
+                'is_nav_point': mat.get("ctr_is_navigation_point", False),
+            })
+    shown = {'quadblock': scene.list_filter_cm_qb, 'triblock': scene.list_filter_cm_tb}
+    return [item for item in items if shown.get(item['block_type'])]

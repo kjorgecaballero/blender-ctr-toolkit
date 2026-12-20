@@ -4,7 +4,7 @@ Material Selection Menus for Quadblock/Triblock List
 
 import bpy
 from bpy.props import StringProperty
-from .list_helpers import get_block_material_name
+from .list_helpers import get_block_material_name, get_named_items
 
 
 class LIST_MT_MaterialFilterMenu(bpy.types.Menu):
@@ -50,11 +50,7 @@ class LIST_MT_MaterialFilterMenu(bpy.types.Menu):
                     except ValueError:
                         continue
         else:
-            # CONSTANT_MATERIALS: read from material slots
-            for slot in obj.material_slots:
-                mat = slot.material
-                if mat and mat.get("ctr_block_type") is not None:
-                    materials.add(mat.name)
+            materials.update(item['material'] for item in get_named_items(obj, scene) if item['material'])
 
         for mat_name in sorted(materials):
             mat = bpy.data.materials.get(mat_name)
@@ -125,7 +121,7 @@ class LIST_MT_IssueFilterMenu(bpy.types.Menu):
         draw_item("list.set_issue_filter_degenerated_uvs", "Degenerated UVs", 'GROUP_UVS', 'DEGENERATED_UVS')
         draw_item("list.set_issue_filter_missing_uvs", "Missing UVs", 'UV', 'MISSING_UVS')
         draw_item("list.set_issue_filter_out_of_range", "Out of Range", 'BOUNDS', 'OUT_OF_RANGE')
-        draw_item("list.set_issue_filter_multiple_materials", "Multiple Materials", 'MATERIAL', 'MULTIPLE_MATERIALS')
+        draw_item("list.set_issue_filter_triblock_material_loss", "Triblock Material Loss", 'MATERIAL', 'TRIBLOCK_MATERIAL_LOSS')
 
 
 classes = [

@@ -7,6 +7,8 @@ import bmesh
 from bpy.types import Operator
 from .list_multi_selection import _get_filtered_display_items
 from ...ui.qb_tb_list.list_helpers import get_list_sort_key
+from ...utils.qb_tb_navigator.block_cache import get_face_owners, has_block_cache
+from ...utils.qb_tb_navigator.block_names import get_selected_names
 
 ITEMS_PER_PAGE = 10
 
@@ -95,7 +97,7 @@ class LIST_OT_SelectListFromBlock(Operator):
                 self.report({'WARNING'}, "No faces selected.")
                 return {'CANCELLED'}
 
-            added = []
+            added = get_selected_names(bm)
             for face in selected_faces:
                 mat_idx = face.material_index
                 if mat_idx < len(obj.material_slots):
@@ -105,7 +107,7 @@ class LIST_OT_SelectListFromBlock(Operator):
                             added.append(mat.name)
 
             if not added:
-                self.report({'WARNING'}, "Selected faces have no constant material.")
+                self.report({'WARNING'}, "The selected blocks have no name and are not navigation points.")
                 return {'CANCELLED'}
 
             if "multi_selected_items" not in obj:
@@ -119,11 +121,11 @@ class LIST_OT_SelectListFromBlock(Operator):
                 _scroll_to_item(context, obj, scene, added[-1])
 
             bpy.ops.list.select_multi_checked(select_all=False)
-            self.report({'INFO'}, f"Added {len(added)} constant material(s) to checklist")
+            self.report({'INFO'}, f"Added {len(added)} block(s) to checklist")
             return {'FINISHED'}
 
         else:
-            if "face_to_quadblock" not in obj and "face_to_triblock" not in obj:
+            if not has_block_cache(obj):
                 self.report({'WARNING'}, "No block data found. Run 'Find All Blocks' first.")
                 return {'CANCELLED'}
 
@@ -137,19 +139,18 @@ class LIST_OT_SelectListFromBlock(Operator):
             found_blocks = []
             found_block_names = set()
 
-            face_to_quad = obj.get("face_to_quadblock", {})
-            face_to_tri = obj.get("face_to_triblock", {})
+            face_to_quad, face_to_tri = get_face_owners(obj)
 
             for face in selected_faces:
-                idx = str(face.index)
+                idx = face.index
                 if idx in face_to_quad:
-                    bid = int(face_to_quad[idx])
+                    bid = face_to_quad[idx]
                     name = f"QB_{bid}"
                     if name not in found_block_names:
                         found_blocks.append(('quadblock', bid, name))
                         found_block_names.add(name)
                 elif idx in face_to_tri:
-                    bid = int(face_to_tri[idx])
+                    bid = face_to_tri[idx]
                     name = f"TB_{bid}"
                     if name not in found_block_names:
                         found_blocks.append(('triblock', bid, name))
