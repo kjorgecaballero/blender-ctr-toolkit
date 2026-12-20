@@ -52,6 +52,7 @@ class CTR_OT_show_keymaps(Operator):
             layout.label(text="Ctrl+L          → Navigate block under cursor")
             layout.label(text="Ctrl+Shift+D    → Duplicate block with constant")
             layout.label(text="Ctrl+Shift+S    → Toggle block seams (Edge menu)")
+            layout.label(text="Ctrl+Shift+A    → Add navigation point with a random name")
             layout.separator()
             layout.label(text="You can change these in:")
             layout.label(text="Edit > Preferences > Keymap", icon='PREFERENCES')

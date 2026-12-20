@@ -12,6 +12,7 @@ The CTR Toolkit provides several default keyboard shortcuts to speed up common t
 | `Ctrl+L`       | Navigate block under cursor   | Navigator             | Edit Mode (Mesh)     |
 | `Ctrl+Shift+D` | Duplicate block               | Navigator / List      | Edit Mode (Mesh)     |
 | `Ctrl+Shift+S` | Toggle block seams            | Navigator (Edge menu) | Edit Mode (Mesh)     |
+| `Ctrl+Shift+A` | Add navigation point          | List (Constants)      | Edit Mode (Mesh)     |
 
 ---
 
@@ -42,6 +43,12 @@ The CTR Toolkit provides several default keyboard shortcuts to speed up common t
 - In Edit Mode, open the **Edge** menu (or UV menu).
 - This shortcut marks/seams the edges that separate blocks.
 - Useful for UV unwrapping or checking block boundaries.
+
+### `Ctrl+Shift+A` – Add Navigation Point
+
+- Select a block: its 4 faces or its centre. It does not have to be navigated.
+- Press `Ctrl+Shift+A` – the block becomes a navigation point. If it has no name it gets a random one (`block_x7k2`).
+- Works with several navigated blocks at once.
 
 ---
 
@@ -83,6 +90,7 @@ None of the CTR Toolkit shortcuts conflict with Blender's native shortcuts:
 - `Ctrl+Shift+E` – not used by Blender.
 - `Ctrl+L` – default is "Select Linked" (works only in Edit Mode). CTR Toolkit uses the same key but overrides it when a block is detected. Pressing `Ctrl+L` on a non block face still runs Blender's "Select Linked".
 - `Ctrl+Shift+D` – not used by Blender.
+- `Ctrl+Shift+A` – not used by Blender in Edit Mode (in Object Mode it is "Make Instances Real", which still works).
 - `Ctrl+Shift+S` – default is "Save As". In Edit Mode, this shortcut is overridden for the Edge menu only. Outside Edit Mode, it still saves the file.
 
 ---

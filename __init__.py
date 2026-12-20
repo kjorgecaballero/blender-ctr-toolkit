@@ -115,6 +115,17 @@ def register():
             )
             kmi4.active = True
 
+            # Navigation point with a random name
+            kmi5 = km2.keymap_items.new(
+                "list.add_navigation_point",
+                type='A',
+                value='PRESS',
+                ctrl=True,
+                shift=True,
+                alt=False
+            )
+            kmi5.active = True
+
         def delayed_update_check():
             if not addon_updater_ops.updater.invalid_updater:
                 addon_updater_ops.updater.check_for_update(now=False)
@@ -139,7 +150,8 @@ def unregister():
             km = wm.keyconfigs.addon.keymaps.get('Mesh')
             if km:
                 for kmi in km.keymap_items:
-                    if kmi.idname in {"navigator.cursor_select_block", "list.duplicate_selection", "list.toggle_block_seams"}:
+                    if kmi.idname in {"navigator.cursor_select_block", "list.duplicate_selection", "list.toggle_block_seams",
+                                      "list.add_navigation_point"}:
                         km.keymap_items.remove(kmi)
 
     from . import ui, operators, properties

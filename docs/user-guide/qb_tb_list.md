@@ -81,7 +81,7 @@ The name is stored in the faces of the block, not in a material. It survives edi
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Assign**              | Sets the selected block, navigated or not (if it is new, select its 4 faces or its centre): an optional **Name** and whether it is a **Navigation Point**. With several blocks selected, the name is numbered (`turbo_1`, `turbo_2`...) or kept if you leave it empty. With one block, an empty name goes back to the automatic one. |
 | **Pencil** (list item)  | Renames that block.                                                                                                                                        |
-| **Nav icon** (list item) | Marks or unmarks the block as navigation point. The layout does not change. |
+| **Nav icon** (list item) | Marks or unmarks the block as navigation point. The layout does not change. An unmarked block stays in the list, with a random name if it had none. |
 | **Groups** (dropdown)   | Manages groups of named blocks (see below).                                                                                                                |
 | **Check**               | Adds the selected blocks to the checklist.                                                                                                                 |
 | **Clear**               | Removes the name and the navigation point of the checked and selected blocks, or of all of them. The current layout does not change.|
@@ -146,5 +146,6 @@ With **Edit -> Preferences -> Add-ons -> Blender CTR Toolkit -> Developer Tools*
 | -------------- | ------------------------------------------------------------------------- |
 | `Ctrl+Shift+D` | Duplicate the selected block(s).                                          |
 | `Ctrl+Shift+S` | Toggle block seams (marks/unmarks external edges of all detected blocks). |
+| `Ctrl+Shift+A` | Mark the selected block(s) as navigation points, with a random name if they have none. |
 
 These shortcuts are active in **Edit Mode** when a mesh with block data is selected.

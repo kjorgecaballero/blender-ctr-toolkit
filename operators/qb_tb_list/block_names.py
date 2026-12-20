@@ -24,11 +24,51 @@ from ...utils.qb_tb_navigator.block_names import (
     get_name_error,
     get_selected_blocks,
     get_selected_names,
-    make_unique_name,
+    make_random_name,
     rename_list_references,
     set_block_names,
     set_origins,
 )
+
+
+def _find_blocks_to_assign(obj, bm):
+    bm.verts.index_update()
+    bm.faces.index_update()
+    bm.verts.ensure_lookup_table()
+    bm.faces.ensure_lookup_table()
+    return get_blocks_to_assign(obj, bm)
+
+
+def _number_new_blocks(obj, bm, blocks, known):
+    """Give a number to the blocks that were never navigated."""
+    is_new = blocks[0] not in known
+    if is_new or not blocks[0].id:
+        marks = write_marks(bm, known + blocks if is_new else known, get_next_id(obj.data))
+        store_next_id(obj.data, marks)
+
+
+def _update_blocks(context, obj, bm, blocks, names, origin=None):
+    """Set the names and, if 'origin' is given, the navigation points. Keeps groups and checks."""
+    labels = {block: get_block_label(block) for block in blocks}
+    if names:
+        set_block_names(obj, bm, names)
+    if origin is not None:
+        set_origins(obj, bm, blocks, origin)
+    rename_list_references(context.scene, obj, {
+        label: get_block_label(block) if block.name or block.origin else ""
+        for block, label in labels.items()})
+    bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+
+
+def _get_random_names(bm, blocks):
+    """Return {block: name} for the blocks without name."""
+    taken = {b.name for b in read_intact_blocks(bm)}
+    names = {}
+    for block in blocks:
+        if not block.name:
+            names[block] = make_random_name(taken)
+            taken.add(names[block])
+    return names
 
 
 class LIST_OT_AssignBlock(bpy.types.Operator):
@@ -69,11 +109,7 @@ class LIST_OT_AssignBlock(bpy.types.Operator):
             blocks = [b for b in known if get_block_label(b) == self.target][:1]
             error = f"No complete block is named '{self.target}'. Run Navigate to update the list."
         else:
-            bm.verts.index_update()
-            bm.faces.index_update()
-            bm.verts.ensure_lookup_table()
-            bm.faces.ensure_lookup_table()
-            blocks, known, error = get_blocks_to_assign(obj, bm)
+            blocks, known, error = _find_blocks_to_assign(obj, bm)
         if not blocks:
             self.report({'WARNING'}, error)
         return blocks, known
@@ -121,19 +157,8 @@ class LIST_OT_AssignBlock(bpy.types.Operator):
         if is_new and not new_origin and not names:
             self.report({'WARNING'}, "Nothing to assign: write a name or enable Navigation Point.")
             return {'CANCELLED'}
-        if is_new or not blocks[0].id:
-            marks = write_marks(bm, known + blocks if is_new else known, get_next_id(obj.data))
-            store_next_id(obj.data, marks)
-
-        labels = {block: get_block_label(block) for block in blocks}
-        if names:
-            set_block_names(obj, bm, names)
-        if new_origin != origin:
-            set_origins(obj, bm, blocks, new_origin)
-        rename_list_references(context.scene, obj, {
-            label: get_block_label(block) if block.name or block.origin else ""
-            for block, label in labels.items()})
-        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+        _number_new_blocks(obj, bm, blocks, known)
+        _update_blocks(context, obj, bm, blocks, names, new_origin if new_origin != origin else None)
 
         text = f"'{get_block_label(blocks[0])}'" if len(blocks) == 1 else f"{len(blocks)} blocks"
         self.report({'INFO'}, f"Assigned {text}{' as navigation point' if new_origin else ''}")
@@ -172,11 +197,39 @@ class LIST_OT_AssignBlock(bpy.types.Operator):
         return names
 
 
+class LIST_OT_AddNavigationPoint(bpy.types.Operator):
+    bl_idname = "list.add_navigation_point"
+    bl_label = "Add Navigation Point"
+    bl_description = ("Mark the selected block(s) as navigation points, with a random name if they have none. "
+                      "There is no need to navigate first")
+    bl_options = {'REGISTER', 'UNDO'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.edit_object is not None and context.mode == 'EDIT_MESH'
+
+    def execute(self, context):
+        obj = context.edit_object
+        bm = bmesh.from_edit_mesh(obj.data)
+        ensure_mark_layers(bm)
+        ensure_name_layer(bm)
+        blocks, known, error = _find_blocks_to_assign(obj, bm)
+        if not blocks:
+            self.report({'WARNING'}, error)
+            return {'CANCELLED'}
+
+        _number_new_blocks(obj, bm, blocks, known)
+        _update_blocks(context, obj, bm, blocks, _get_random_names(bm, blocks), True)
+        text = f"'{blocks[0].name}'" if len(blocks) == 1 else f"{len(blocks)} blocks"
+        self.report({'INFO'}, f"Assigned {text} as navigation point")
+        return {'FINISHED'}
+
+
 class LIST_OT_ToggleBlockOrigin(bpy.types.Operator):
     bl_idname = "list.toggle_block_origin"
     bl_label = "Toggle Navigation Point"
     bl_description = ("Mark/unmark the selected block(s) as navigation points. They are never replaced by the "
-                      "navigation started from another block. The current layout is not modified")
+                      "navigation started from another block. Unmarked blocks stay in the list, use Clear to remove them")
     bl_options = {'REGISTER', 'UNDO'}
 
     target: bpy.props.StringProperty(default="", options={'HIDDEN', 'SKIP_SAVE'})
@@ -189,6 +242,7 @@ class LIST_OT_ToggleBlockOrigin(bpy.types.Operator):
         obj = context.edit_object
         bm = bmesh.from_edit_mesh(obj.data)
         ensure_mark_layers(bm)
+        ensure_name_layer(bm)
         if self.target:
             blocks = [b for b in read_intact_blocks(bm) if get_block_label(b) == self.target][:1]
         else:
@@ -198,10 +252,9 @@ class LIST_OT_ToggleBlockOrigin(bpy.types.Operator):
             return {'CANCELLED'}
 
         state = not all(block.origin for block in blocks)
-        set_origins(obj, bm, blocks, state)
-        if not state:
-            rename_list_references(context.scene, obj, {get_block_label(b): "" for b in blocks if not b.name})
-        bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
+        # The list only shows blocks with a name or a point, so without a name they would disappear
+        names = {} if state else _get_random_names(bm, [b for b in blocks if b.origin])
+        _update_blocks(context, obj, bm, blocks, names, state)
         self.report({'INFO'}, f"{'Marked' if state else 'Unmarked'} {len(blocks)} navigation points")
         return {'FINISHED'}
 
@@ -284,6 +337,7 @@ class LIST_OT_ConvertConstantMaterials(bpy.types.Operator):
 
 classes = [
     LIST_OT_AssignBlock,
+    LIST_OT_AddNavigationPoint,
     LIST_OT_ToggleBlockOrigin,
     LIST_OT_ClearBlockNames,
     LIST_OT_ConvertConstantMaterials,

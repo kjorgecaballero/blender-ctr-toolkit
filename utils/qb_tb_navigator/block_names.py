@@ -10,7 +10,9 @@ obj["ctr_block_names"]: {label: {type, id, material, origin, named}}.
 """
 
 import json
+import random
 import re
+import string
 
 import bmesh
 import bpy
@@ -67,6 +69,13 @@ def make_unique_name(name, taken):
         candidate = f"{name}_{counter:03d}"
         counter += 1
     return candidate
+
+
+def make_random_name(taken):
+    while True:
+        name = "block_" + "".join(random.choices(string.ascii_lowercase + string.digits, k=4))
+        if name not in taken and not get_name_error(name):
+            return name
 
 
 def get_selected_blocks(bm):
