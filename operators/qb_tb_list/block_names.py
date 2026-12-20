@@ -273,7 +273,8 @@ class LIST_OT_ToggleBlockOrigin(bpy.types.Operator):
 class LIST_OT_ClearBlockNames(bpy.types.Operator):
     bl_idname = "list.clear_block_names"
     bl_label = "Clear Names and Navigation Points"
-    bl_description = "Remove blocks from this list: their name and their navigation point. Geometry, materials and the current layout are not modified"
+    bl_description = ("Remove blocks from this list: their name and their navigation point, with the blocks found from it. "
+                      "Geometry and materials are not modified")
     bl_options = {'REGISTER', 'UNDO'}
 
     clear_mode: bpy.props.EnumProperty(
@@ -305,13 +306,24 @@ class LIST_OT_ClearBlockNames(bpy.types.Operator):
             checked = dict(obj.get("multi_selected_items", {}))
             labels = {label for label in checked if label in cached}.union(get_selected_names(bm))
 
-        removed = clear_blocks(obj, bm, labels)
-        if not removed:
+        bm.verts.index_update()
+        bm.faces.index_update()
+        bm.verts.ensure_lookup_table()
+        bm.faces.ensure_lookup_table()
+        removed, layout_changed = clear_blocks(obj, bm, labels)
+        if not removed and not layout_changed:
             self.report({'WARNING'}, "No items of the list checked or selected." if labels is not None else "Nothing to clear.")
             return {'CANCELLED'}
         rename_list_references(context.scene, obj, {label: "" for label in (cached if labels is None else labels)})
+        message = f"Cleared {removed} blocks"
+        if layout_changed:
+            # A block left selected would be a navigation point again with the next Navigate
+            for elements in (bm.verts, bm.edges, bm.faces):
+                for element in elements:
+                    element.select = False
+            message += ". To navigate that piece again, select the correct block and click Navigate"
         bmesh.update_edit_mesh(obj.data, loop_triangles=False, destructive=False)
-        self.report({'INFO'}, f"Cleared {removed} blocks")
+        self.report({'INFO'}, message)
         return {'FINISHED'}
 
 

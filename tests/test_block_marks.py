@@ -978,10 +978,17 @@ class BlockNamesTest(BlockTestCase):
         obj = grid()
         navigate(obj, near(1, 1))
         before = layout(obj)
+        set_name(obj, near(3, 3), "finish")
         edit(obj, lambda: clear(clear_mode='SELECTED'), near(1, 1))
         self.assertEqual(origins(obj), set())
         self.assertEqual(obj["ctr_block_names"], "{}")
+        self.assertFalse(any(p.select for p in obj.data.polygons))
+        self.assertEqual(len(obj["quadblock_centers"]), 0)
+        self.assertEqual(navigate(obj), {'CANCELLED'})
+        # The same point finds the same blocks, with their number and name
+        navigate(obj, near(1, 1))
         self.assertEqual(layout(obj), before)
+        self.assertEqual(names(obj), {"finish": (3, 3)})
 
         # A point that was never navigated is forgotten completely
         other = grid("Other")
@@ -993,6 +1000,51 @@ class BlockNamesTest(BlockTestCase):
         bpy.ops.mesh.select_all(action='DESELECT')
         self.assertEqual(bpy.ops.navigator.find_blocks(), {'CANCELLED'})
         mode('OBJECT')
+
+    def test_clear_wrong_point(self):
+        clear = bpy.ops.list.clear_block_names
+        obj = grid(columns=7, rows=2)
+        navigate(obj, near(1, 1))
+        edit(obj, lambda: clear(clear_mode='SELECTED'), near(1, 1))
+        navigate(obj, near(6, 1))
+        self.assertEqual(set(layout(obj)), {(2, 1), (4, 1), (6, 1)})
+
+        # The other points of the piece stay, and take the place of the wrong one
+        navigate(obj, near(1, 1))
+        self.assertEqual(len(origins(obj)), 2)
+        edit(obj, lambda: clear(clear_mode='SELECTED'), near(1, 1))
+        self.assertEqual(len(origins(obj)), 1)
+        self.assertEqual(set(layout(obj)), {(2, 1), (4, 1), (6, 1)})
+        self.assertEqual(len(obj["quadblock_centers"]), 3)
+
+    def test_clear_only_affects_its_piece(self):
+        clear = bpy.ops.list.clear_block_names
+        obj = grid()
+        navigate(obj, near(1, 1))
+        other = grid("Other", offset=(20, 0, 0))
+        navigate(other, near(21, 1))
+        other.select_set(True)
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        bpy.ops.object.join()
+        navigate(obj)
+        self.assertEqual(len(obj["quadblock_centers"]), 8)
+        before = layout(obj)
+        # Removing only a name keeps the layout
+        set_name(obj, near(23, 3), "finish")
+        edit(obj, lambda: clear(clear_mode='SELECTED'), near(23, 3))
+        self.assertEqual(len(obj["quadblock_centers"]), 8)
+        edit(obj, lambda: clear(clear_mode='SELECTED'), near(21, 1))
+        self.assertEqual(len(obj["quadblock_centers"]), 4)
+        navigate(obj)
+        self.assertEqual(len(obj["quadblock_centers"]), 4)
+        navigate(obj, near(21, 1))
+        self.assertEqual(layout(obj), before)
+
+        # Clear All also forgets a layout left without points
+        edit(obj, lambda: bpy.ops.list.toggle_block_origin(), near(1, 1))
+        edit(obj, lambda: clear(clear_mode='ALL'), lambda f: False)
+        self.assertEqual(navigate(obj), {'CANCELLED'})
 
     def test_rename_from_the_list(self):
         obj = self.named_grid()
@@ -1062,7 +1114,7 @@ class BlockNamesTest(BlockTestCase):
         self.assertEqual(len(obj["multi_selected_items"]), 0)
         edit(obj, lambda: bpy.ops.list.clear_block_names(clear_mode='ALL'))
         self.assertEqual(names(obj), {})
-        navigate(obj)
+        navigate(obj, near(1, 1))
         self.assertEqual(layout(obj), before)
 
     def test_deleted_numbers_are_not_reused(self):

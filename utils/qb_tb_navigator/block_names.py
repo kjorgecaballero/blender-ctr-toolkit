@@ -25,6 +25,7 @@ from .block_marks import (
     build_block,
     ensure_mark_layers,
     ensure_name_layer,
+    forget_layout,
     get_cached_seeds,
     get_legacy_seeds,
     get_name_layer,
@@ -179,7 +180,9 @@ def _forget_lone_blocks(bm, blocks):
 def clear_blocks(obj, bm, labels=None):
     """
     Remove the name and the navigation point of the blocks with the given list labels (all of
-    them by default). The layout is kept. Returns how many list items were removed.
+    them by default). Without its point, the piece is laid out again from the other points it
+    has, or forgotten if there are none. Requires valid indices.
+    Returns (list items removed, True if the layout changed).
     """
     id_layer = bm.faces.layers.int.get(BLOCK_ID_ATTR)
     origin_layer = bm.faces.layers.int.get(BLOCK_ORIGIN_ATTR)
@@ -188,6 +191,7 @@ def clear_blocks(obj, bm, labels=None):
     # By face and not by block, so broken blocks are cleared too
     removed = set()
     cleared = set()
+    unmarked = []
     for face in bm.faces:
         name = face[name_layer] if name_layer is not None else b""
         origin = origin_layer is not None and face[origin_layer]
@@ -203,11 +207,18 @@ def clear_blocks(obj, bm, labels=None):
             face[name_layer] = b""
         if origin:
             face[origin_layer] = 0
+            unmarked.append(face)
 
     blocks = read_intact_blocks(bm)
     _forget_lone_blocks(bm, [b for b in blocks if b.faces[0] in cleared])
-    store_name_cache(obj, read_intact_blocks(bm))
-    return len(removed)
+    forgotten = forget_layout(bm, bm.faces if labels is None else unmarked)
+    if forgotten:
+        resolution = resolve_blocks(bm)
+        store_next_id(obj.data, write_marks(bm, resolution.blocks, get_next_id(obj.data)))
+        store_block_cache(obj, resolution)
+    else:
+        store_name_cache(obj, read_intact_blocks(bm))
+    return len(removed), bool(forgotten)
 
 
 def set_block_names(obj, bm, names):
