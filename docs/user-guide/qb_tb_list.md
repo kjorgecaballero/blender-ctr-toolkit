@@ -84,7 +84,7 @@ The name is stored in the faces of the block, not in a material. It survives edi
 | **Nav icon** (list item) | Marks or unmarks the block as navigation point. The layout does not change. An unmarked block stays in the list, with a random name if it had none. |
 | **Groups** (dropdown)   | Manages groups of named blocks (see below).                                                                                                                |
 | **Check**               | Adds the selected blocks to the checklist.                                                                                                                 |
-| **Clear**               | Removes the name and the navigation point of the checked and selected blocks, or of all of them. The current layout does not change.|
+| **Clear**               | Removes the name and the navigation point of the checked and selected blocks, or of all of them. Removing a navigation point also undoes the blocks found from it. If that piece of mesh has other points, it is laid out again from them. To fix a wrong point: clear it, select the correct block and click **Navigate**.|
 
 Spaces are replaced with `_`, since the editor cuts names at the first space. A name can't be repeated, match an object of the file, or end like an automatic name (`_QB_4`).
 

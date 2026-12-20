@@ -418,6 +418,25 @@ def _connected_faces(faces):
     return found
 
 
+def forget_layout(bm, faces):
+    """
+    Undo the navigation of the pieces connected to the given faces, except their navigation
+    points. The faces keep their number and name, so they come back if the same block is found.
+    Returns the blocks forgotten.
+    """
+    center_layer = bm.loops.layers.int.get(BLOCK_CENTER_ATTR)
+    origin_layer = bm.faces.layers.int.get(BLOCK_ORIGIN_ATTR)
+    if center_layer is None or origin_layer is None:
+        return []
+    region = _connected_faces(faces)
+    forgotten = [b for b in read_intact_blocks(bm) if not b.origin and b.faces[0] in region]
+    for face in region:
+        if not face[origin_layer]:
+            for loop in face.loops:
+                loop[center_layer] = 0
+    return forgotten
+
+
 def ensure_origins(blocks):
     """Make sure each separate piece formed by these blocks has a navigation point."""
     owners = {face: block for block in blocks for face in block.faces}

@@ -78,6 +78,7 @@ You can change or add new shortcuts:
 | Navigate block under cursor   | `navigator.cursor_select_block` |
 | Duplicate block               | `list.duplicate_selection`      |
 | Toggle block seams            | `list.toggle_block_seams`       |
+| Add navigation point          | `list.add_navigation_point`     |
 
 You can also assign shortcuts to other operators like `psx.toggle_ctr_render` (Render ON/OFF) or `ctr.add_range_box`.
 
