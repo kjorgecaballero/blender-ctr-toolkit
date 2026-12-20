@@ -43,11 +43,6 @@ def draw_render(context, layout):
     row.label(text="Advanced", icon='SETTINGS')
 
     if scene.show_advanced_overrides:
-        # Apply scope selector (moved to top, no extra space)
-        scope_row = adv_box.row(align=True)
-        scope_row.label(text="Apply:", icon='SHADING_RENDERED')
-        scope_row.prop(scene, "blend_apply_scope", text="")
-
         # PS1 FX SECTION (only for Blender 3.5+)
         if is_blender_ge_3_5():
             ps1fx_box = adv_box.box()

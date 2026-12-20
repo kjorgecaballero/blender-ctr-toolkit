@@ -2,7 +2,6 @@ import bpy
 import bmesh
 from bpy.types import Operator
 from ...utils.render import verify_attribute_for_active_object, PS1MaterialFactory
-from ...utils.material_utils import get_family_materials
 
 
 class ApplyBlendMode(Operator):
@@ -16,7 +15,6 @@ class ApplyBlendMode(Operator):
         scene = context.scene
         mode = scene.blend_mode
         obj = context.active_object
-        scope = scene.blend_apply_scope
 
         # Collect originally selected material names
         selected_material_names = set()
@@ -71,21 +69,9 @@ class ApplyBlendMode(Operator):
                 self.report({'WARNING'}, "No materials selected. Select materials in Outliner, select objects with materials, or enter Edit Mode and select faces.")
                 return {'CANCELLED'}
 
-        # Expand each selected material according to the chosen scope using get_family_materials
-        final_names = set()
-        for mat_name in selected_material_names:
-            mat = bpy.data.materials.get(mat_name)
-            if mat:
-                family = get_family_materials(mat, obj, scope)
-                final_names.update(family)
-
-        if not final_names:
-            self.report({'WARNING'}, "No materials to apply blend mode to.")
-            return {'CANCELLED'}
-
         # Apply blend mode
         applied_count = 0
-        for mat_name in final_names:
+        for mat_name in selected_material_names:
             material = bpy.data.materials.get(mat_name)
             if not material or not material.use_nodes:
                 continue
