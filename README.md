@@ -45,7 +45,7 @@ See [Installation Guide](docs/installation.md) for details.
 - [Contribution Guidelines](docs/contributing/guidelines.md) – How to report issues, submit code.
 - [Testing](docs/contributing/testing.md) – Run the test suite locally.
 
-Help buttons (documentation, tutorials, issue tracker, keymaps) are available in the CTR panel header.
+Help buttons (documentation, issue tracker, keymaps) are available in the CTR panel header.
 
 ---
 

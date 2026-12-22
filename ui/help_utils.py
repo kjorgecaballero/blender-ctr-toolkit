@@ -16,7 +16,7 @@ class CTR_OT_open_docs(Operator):
     bl_options = {'REGISTER'}
 
     def execute(self, context):
-        bpy.ops.wm.url_open(url="https://github.com/kjorgecaballero.github.io/blender-ctr-toolkit")
+        bpy.ops.wm.url_open(url="https://kjorgecaballero.github.io/blender-ctr-toolkit/")
         return {'FINISHED'}
 
 class CTR_OT_open_tutorial(Operator):
@@ -64,8 +64,6 @@ class CTR_HelpUtils:
     def draw_help_buttons_into_row(cls, row):
         # Documentation
         row.operator("ctr.open_docs", text="", icon='INFO')
-        # Tutorials
-        row.operator("ctr.open_tutorial", text="", **_icon("tutorial_icon", 'FILE_MOVIE'))
         # Report issue
         row.operator("ctr.open_issue", text="", **_icon("report_icon", 'URL'))
         # Keymaps popup
