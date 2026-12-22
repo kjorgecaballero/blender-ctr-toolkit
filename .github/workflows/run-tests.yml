@@ -2,43 +2,47 @@ name: Run Tests
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main, develop, "release/**"]
   pull_request:
-    branches: [main, dev]
-  workflow_dispatch: # allow manual trigger
+    branches: [main, develop]
+  workflow_dispatch:
 
 jobs:
   test:
     strategy:
       matrix:
-        blender-version: ["3.3.0", "3.6.5", "4.2.0"]
+        blender-version: ["3.3.0", "4.2.0", "5.0.0"]
       fail-fast: false
     runs-on: ubuntu-latest
     steps:
+      # The folder must have the name of the addon module
       - uses: actions/checkout@v4
+        with:
+          path: blender_ctr_toolkit
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
 
       - name: Install dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libegl1 libxkbcommon0 libsm6 libice6
           pip install blender-downloader
 
       - name: Download Blender ${{ matrix.blender-version }}
         run: |
-          blender-downloader ${{ matrix.blender-version }} --extract --print-blender-executable > blender_execs.txt
-
-      - name: Show blender_execs.txt content
-        run: cat blender_execs.txt
+          cd "$RUNNER_TEMP"
+          echo "BLENDER=$(blender-downloader ${{ matrix.blender-version }} --quiet --extract --remove-compressed --print-blender-executable)" >> "$GITHUB_ENV"
 
       - name: Run tests
-        run: python run_tests.py
+        run: |
+          "$BLENDER" --background --factory-startup -y --python-exit-code 1 --python blender_ctr_toolkit/tests/test_runner.py
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: test-results-${{ matrix.blender-version }}
-          path: test_results.csv
+          path: blender_ctr_toolkit/test_results.csv
+          if-no-files-found: ignore

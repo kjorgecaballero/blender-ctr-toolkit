@@ -10,7 +10,7 @@ Welcome to the official documentation for the **Blender CTR Toolkit**.
 - [Range Box Module](user-guide/range_box.md) – Visual 1000‑unit boundary reference.
 - [Item List Module](user-guide/qb_tb_list.md) – Interactive checklist for blocks, navigation points, and groups.
 - [QB/TB Export Module](user-guide/qb_tb_export.md) – OBJ export with filtering, textures, and duplicate processing.
-- [Help Utilities](user-guide/help_utils.md) – Quick access to docs, tutorials, issue tracker, and keymaps.
+- [Help Utilities](user-guide/help_utils.md) – Quick access to docs, issue tracker, and keymaps.
 - [Addon Updater](user-guide/addon_updater.md) – Automatic update checks and installation.
 - [Keymaps](user-guide/keymaps.md) – Default shortcuts and customisation guide.
 

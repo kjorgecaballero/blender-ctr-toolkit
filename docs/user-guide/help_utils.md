@@ -1,6 +1,6 @@
 # Help Utilities – User Guide
 
-The **Help Utilities** module provides quick access to documentation, tutorials, issue reporting, keymap reference, and update notifications. All help buttons are located in the **CTR panel header** (right side) in the 3D Viewport sidebar.
+The **Help Utilities** module provides quick access to documentation, issue reporting, keymap reference, and update notifications. All help buttons are located in the **CTR panel header** (right side) in the 3D Viewport sidebar.
 
 ---
 
@@ -9,7 +9,6 @@ The **Help Utilities** module provides quick access to documentation, tutorials,
 | Name          | Action                                                        |
 | ------------- | ------------------------------------------------------------- |
 | Documentation | Opens the online documentation in your default browser.       |
-| Tutorials     | Opens a YouTube playlist with video tutorials.                |
 | Report Issue  | Opens the GitHub issue tracker with pre filled templates.     |
 | Keymaps       | Shows a popup with default keyboard shortcuts.                |
 | Update        | Checks for addon updates (appears red if an update is ready). |
@@ -28,11 +27,6 @@ The **Help Utilities** module provides quick access to documentation, tutorials,
 
 - Opens the CTR Toolkit GitHub pages site.
 - Use this to read installation instructions, troubleshooting, and advanced guides.
-
-### Tutorials Button
-
-- Opens a YouTube playlist maintained by the developer.
-- Covers visual user guides and tutorials.
 
 ### Report Issue Button
 
