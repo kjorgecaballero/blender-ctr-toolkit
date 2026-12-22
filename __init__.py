@@ -1,10 +1,10 @@
 bl_info = {
     "name": "Blender CTR Toolkit",
     "author": "Jorge Caballero (Siruka)",
-    "version": (0, 0, 1),
+    "version": (1, 0, 0),
     "blender": (3, 3, 0),
     "location": "View3D > Sidebar > CTR",
-    "description": "Tools for CTR track development including export functionality, quadblock/triblock navigation, and constant material grouping.",
+    "description": "Tools for CTR track development: quadblock/triblock navigation, validation, PS1 render preview and export.",
     "category": "3D View",
 }
 
@@ -134,7 +134,7 @@ def register():
 
         bpy.app.timers.register(delayed_update_check, first_interval=2.0)
 
-    print(f"Blender CTR Toolkit v{bl_info['version'][0]}.{bl_info['version'][1]} loaded with Block Navigator and Group Management")
+    print(f"Blender CTR Toolkit v{'.'.join(map(str, bl_info['version']))} loaded with Block Navigator and Group Management")
 
 
 def unregister():
@@ -163,7 +163,7 @@ def unregister():
     bpy.utils.unregister_class(CTRToolkitPreferences)
     icons.unregister_icons()
 
-    print(f"Blender CTR Toolkit v{bl_info['version'][0]}.{bl_info['version'][1]} unloaded")
+    print(f"Blender CTR Toolkit v{'.'.join(map(str, bl_info['version']))} unloaded")
 
 
 if __name__ == "__main__":
